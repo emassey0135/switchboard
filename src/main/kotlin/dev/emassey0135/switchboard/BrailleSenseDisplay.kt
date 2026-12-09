@@ -100,6 +100,7 @@ internal abstract class BrailleSenseDisplay : Service() {
     fun hostConnected(h: Host) {
         host = h
         connected = reader
+        Reader.connected(this, reader)
         if (input == null) {
             input = HanInputClient(this) { code, value, data -> onKey(code, value, data) }.also { it.claim() }
         }

@@ -54,6 +54,9 @@ internal enum class Reader(
     companion object {
         private const val PREFS = "switchboard"
         private const val CHOSEN = "reader"
+        private const val CONNECTED = "connected_"
+        private const val ASKING = "asking_since"
+        private const val ASKING_MS = 5 * 60_000L
 
         fun withId(id: String?): Reader? = entries.firstOrNull { it.id == id }
 
@@ -80,6 +83,32 @@ internal enum class Reader(
             write(context, reader)
         }
 
+        /** Whether [reader] has used Switchboard as its display: it has been allowed. */
+        fun hasConnected(context: Context, reader: Reader): Boolean =
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(CONNECTED + reader.id, false)
+
+        fun connected(context: Context, reader: Reader) {
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(CONNECTED + reader.id, true).apply()
+        }
+
+        /**
+         * Turns [reader] on for now, without remembering it as the choice: the Mobile Screen Reader, to answer Backtalk's
+         * or SandFly's questions with, before Switchboard can give them the keys.
+         */
+        fun turnOnForNow(context: Context, reader: Reader) {
+            prefs(context).edit().putLong(ASKING, System.currentTimeMillis()).apply()
+            write(context, reader)
+        }
+
+        /** The question [turnOnForNow] was for has been answered: the choice is kept again. */
+        fun doneAsking(context: Context) = prefs(context).edit().remove(ASKING).apply()
+
+        /** Whether a question is being answered with another screen reader on, for at most [ASKING_MS]. */
+        private fun asking(context: Context): Boolean =
+            System.currentTimeMillis() - prefs(context).getLong(ASKING, 0L) < ASKING_MS
+
+        private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
         /** Remembers [reader] as the person's choice, which [keepChosen] then keeps. */
         fun remember(context: Context, reader: Reader) {
             context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(CHOSEN, reader.id).apply()
@@ -91,6 +120,7 @@ internal enum class Reader(
          */
         fun keepChosen(context: Context) {
             val chosen = chosen(context) ?: return
+            if (asking(context)) return
             val services = enabledServices(context)
             val others = entries.filter { it != chosen }.map { it.pkg }
             val chosenOn = services.any { packageOf(it) == chosen.pkg }
