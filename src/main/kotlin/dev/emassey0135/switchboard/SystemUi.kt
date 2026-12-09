@@ -35,7 +35,7 @@ internal class SystemUi(private val context: Context) {
         } catch (e: SecurityException) {
             false
         }
-        if (bound) Log.i(TAG, "bound HIMS's system UI") else Log.w(TAG, "couldn't bind HIMS's system UI yet")
+        if (bound) Log.d(TAG, "bound HIMS's system UI") else Log.w(TAG, "couldn't bind HIMS's system UI yet")
     }
 
     /** Binds again if the last try failed (before the device was unlocked), at most every [RETRY_MS]. */

@@ -71,26 +71,29 @@ internal abstract class BrailleSenseDisplay : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        Log.i(TAG, "${reader.label}'s display starting; device unlocked: ${userUnlocked()}")
+        Log.d(TAG, "${reader.label}'s display starting; device unlocked: ${userUnlocked()}")
         systemUi = SystemUi(this).also { it.bind() }
         settings = BrailleSettings(this)
         guard = ReaderGuard(this)
         terminalCells = TerminalCells(this).also { it.bind() }
-        output = HanOutputClient(this, trace = BuildConfig.DEBUG, tag = TAG).also {
+        output = HanOutputClient(this, tag = TAG).also {
             it.measured = { host?.let { h -> safely("start") { h.start(NAME, it.width) } } }
             it.connect()
         }
     }
 
     override fun onBind(intent: Intent?): IBinder {
-        Log.i(TAG, "${reader.label} binding the display")
+        Log.d(TAG, "${reader.label} binding the display")
         return display()
     }
 
     private fun userUnlocked() = getSystemService(android.os.UserManager::class.java).isUserUnlocked
 
     override fun onDestroy() {
-        connected = null
+        Log.d(TAG, "${reader.label}'s display stopping")
+        // Only if it is still this one's: a service for the screen reader switched from can stop after the one switched
+        // to has connected.
+        if (connected == reader) connected = null
         guard.stop()
         main.removeCallbacksAndMessages(null)
         input?.release()
@@ -104,7 +107,7 @@ internal abstract class BrailleSenseDisplay : Service() {
 
     /** The screen reader has connected to the display as its host. */
     fun hostConnected(h: Host) {
-        Log.i(TAG, "${reader.label} connected as the display's host")
+        Log.d(TAG, "${reader.label} connected as the display's host")
         host = h
         connected = reader
         Reader.connected(this, reader)
@@ -112,7 +115,7 @@ internal abstract class BrailleSenseDisplay : Service() {
         guard.start()
         if (input == null) {
             input = HanInputClient(this) { code, value, data -> onKey(code, value, data) }.also { it.claim() }
-            Log.i(TAG, "registered for the braille keys")
+            Log.d(TAG, "registered for the braille keys")
         }
         safely("start") { h.start(NAME, output.width.takeIf { it > 0 } ?: DEFAULT_CELLS) }
     }
@@ -180,7 +183,7 @@ internal abstract class BrailleSenseDisplay : Service() {
         }
         if (reading != lastReading) {
             lastReading = reading
-            Log.i(TAG, if (reading) "${reader.label} reads what is in front" else "a HIMS app or dialog is in front")
+            Log.d(TAG, if (reading) "${reader.label} reads what is in front" else "a HIMS app or dialog is in front")
         }
         return reading
     }

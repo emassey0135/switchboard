@@ -149,8 +149,8 @@ internal enum class Reader(
          * choosing it again in Switchboard turns it back on.
          */
         fun fallBack(context: Context) {
-            val chosen = chosen(context) ?: run { Log.i(TAG, "after the start: no screen reader chosen"); return }
-            Log.i(TAG, "after the start: ${chosen.label} chosen, connected: ${BrailleSenseDisplay.connected?.label}")
+            val chosen = chosen(context) ?: run { Log.d(TAG, "after the start: no screen reader chosen"); return }
+            Log.d(TAG, "after the start: ${chosen.label} chosen, connected: ${BrailleSenseDisplay.connected?.label}")
             if (!chosen.usesSwitchboard || BrailleSenseDisplay.connected == chosen || !canSwitch(context)) return
             if (enabled(context) == HIMS && enabledServices(context).none { packageOf(it) == chosen.pkg }) return
             Log.w(TAG, "${chosen.label} didn't connect after the device started: leaving the Mobile Screen Reader on")
@@ -169,13 +169,13 @@ internal enum class Reader(
          * Reader is all there is to unlock the device with.
          */
         fun keepChosen(context: Context) {
-            val chosen = chosen(context) ?: run { Log.i(TAG, "no screen reader chosen yet"); return }
+            val chosen = chosen(context) ?: run { Log.d(TAG, "no screen reader chosen yet"); return }
             if (asking(context)) {
-                Log.i(TAG, "a question is being answered; not keeping ${chosen.label}")
+                Log.d(TAG, "a question is being answered; not keeping ${chosen.label}")
                 return
             }
             if (chosen.usesSwitchboard && BrailleSenseDisplay.connected != chosen) {
-                Log.i(TAG, "${chosen.label} isn't connected yet; leaving the screen readers as they are")
+                Log.d(TAG, "${chosen.label} isn't connected yet; leaving the screen readers as they are")
                 return
             }
             val services = enabledServices(context)
@@ -187,7 +187,7 @@ internal enum class Reader(
                 return
             }
             if (!chosen.installed(context)) return
-            Log.i(TAG, "putting ${chosen.label} back as the screen reader")
+            Log.d(TAG, "putting ${chosen.label} back as the screen reader")
             write(context, chosen)
         }
 
