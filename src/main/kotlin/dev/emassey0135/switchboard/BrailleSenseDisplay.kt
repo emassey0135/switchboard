@@ -71,6 +71,7 @@ internal abstract class BrailleSenseDisplay : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        Log.i(TAG, "${reader.label}'s display starting; device unlocked: ${userUnlocked()}")
         systemUi = SystemUi(this).also { it.bind() }
         settings = BrailleSettings(this)
         guard = ReaderGuard(this)
@@ -81,7 +82,12 @@ internal abstract class BrailleSenseDisplay : Service() {
         }
     }
 
-    override fun onBind(intent: Intent?): IBinder = display()
+    override fun onBind(intent: Intent?): IBinder {
+        Log.i(TAG, "${reader.label} binding the display")
+        return display()
+    }
+
+    private fun userUnlocked() = getSystemService(android.os.UserManager::class.java).isUserUnlocked
 
     override fun onDestroy() {
         connected = null
@@ -98,6 +104,7 @@ internal abstract class BrailleSenseDisplay : Service() {
 
     /** The screen reader has connected to the display as its host. */
     fun hostConnected(h: Host) {
+        Log.i(TAG, "${reader.label} connected as the display's host")
         host = h
         connected = reader
         Reader.connected(this, reader)
@@ -105,6 +112,7 @@ internal abstract class BrailleSenseDisplay : Service() {
         guard.start()
         if (input == null) {
             input = HanInputClient(this) { code, value, data -> onKey(code, value, data) }.also { it.claim() }
+            Log.i(TAG, "registered for the braille keys")
         }
         safely("start") { h.start(NAME, output.width.takeIf { it > 0 } ?: DEFAULT_CELLS) }
     }
@@ -160,11 +168,25 @@ internal abstract class BrailleSenseDisplay : Service() {
         synchronized(this) { waiting }?.let(::show)
     }
 
-    /** Whether the screen reader reads what is in front: an Android app, not HIMS's own, with no HIMS dialog over it. */
+    /**
+     * Whether the screen reader reads what is in front: the lock screen, or an Android app, not HIMS's own, with no HIMS
+     * dialog over it. The lock screen is a window over whatever activity was in front, often HIMS's launcher, so it is
+     * asked about first.
+     */
     private fun readerInFront(): Boolean {
-        val top = systemUi.topPackage() ?: return false
-        return !Apps.isNative(top) && top != packageName && !systemUi.dialogShowing()
+        val reading = if (keyguard.isKeyguardLocked) true else {
+            val top = systemUi.topPackage()
+            top != null && !Apps.isNative(top) && top != packageName && !systemUi.dialogShowing()
+        }
+        if (reading != lastReading) {
+            lastReading = reading
+            Log.i(TAG, if (reading) "${reader.label} reads what is in front" else "a HIMS app or dialog is in front")
+        }
+        return reading
     }
+
+    private val keyguard by lazy { getSystemService(android.app.KeyguardManager::class.java) }
+    @Volatile private var lastReading: Boolean? = null
 
     /** A key from `han_brailleinput`, on a binder thread that system_server waits on: whether it was taken. */
     private fun onKey(code: Int, value: Int, data: String?): Boolean {
