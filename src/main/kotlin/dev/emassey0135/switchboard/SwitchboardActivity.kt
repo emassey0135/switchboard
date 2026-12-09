@@ -7,6 +7,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.provider.Settings
 import android.view.KeyEvent
 import dev.emassey0135.braillesense.session.BrailleSenseSession
@@ -35,8 +36,11 @@ class SwitchboardActivity : Activity() {
 
     /** What to do on coming back from another app's screen: a question, the installer. */
     private sealed interface Back {
-        /** Back from the screen reader's question about the display, answered with the Mobile Screen Reader. */
-        data class Allowed(val reader: Reader) : Back
+        /**
+         * Back from the screen reader's question about the display, answered with the Mobile Screen Reader, opened at
+         * [since] (uptime) for the [tries]th time.
+         */
+        data class Allowed(val reader: Reader, val since: Long, val tries: Int) : Back
         /** Back from the screen reader's question about its step aside script. */
         data class Script(val reader: Reader, val hash: String) : Back
         /** The screen reader was installed while Switchboard was away. */
@@ -106,9 +110,9 @@ class SwitchboardActivity : Activity() {
      * Opens the screen reader's question about whether Switchboard may be its braille display, with the Mobile Screen
      * Reader on to answer it, and turns it on on coming back.
      */
-    private fun allow(reader: Reader) {
+    private fun allow(reader: Reader, tries: Int = 1) {
         Reader.turnOnForNow(this, Reader.HIMS)
-        back = Back.Allowed(reader)
+        back = Back.Allowed(reader, SystemClock.uptimeMillis(), tries)
         start(reader.askToAllow())
     }
 
@@ -117,12 +121,31 @@ class SwitchboardActivity : Activity() {
         if (isFinishing) return@postDelayed
         ui.refresh()
         when {
+            Reader.enabled(this) != reader -> blocked(reader)
             BrailleSenseDisplay.connected != reader -> ui.announce("${reader.label} is on, but it isn't using the " +
                 "BrailleSense's braille. In its actions, choose Ask again to use the BrailleSense's braille.")
             Reader.scriptOffered(this, reader) != scriptHash(reader) -> offerScript(reader)
             else -> ui.announce("${reader.label} is on")
         }
     }, CONNECT_WAIT_MS)
+
+    /**
+     * Android turned [reader] off as soon as it was on: an app that wasn't installed from an app store can't be an
+     * accessibility service until the person allows its restricted settings in its App info (Android 13 and later).
+     * The Mobile Screen Reader is put back meanwhile, so that something reads.
+     */
+    private fun blocked(reader: Reader) {
+        Reader.turnOnForNow(this, Reader.HIMS)
+        Reader.doneAsking(this)
+        ui.refresh()
+        ui.announce("Android turned ${reader.label} off, so the Mobile Screen Reader is on. In ${reader.label}'s App " +
+            "info, which opens now, choose Allow restricted settings from its options, then choose ${reader.label} " +
+            "here again.")
+        main.postDelayed({
+            if (!isFinishing) start(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${reader.pkg}"))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }, BLOCKED_SAY_MS)
+    }
 
     /** Opens the step aside script with the screen reader, which asks before installing it. */
     private fun offerScript(reader: Reader) {
@@ -156,6 +179,11 @@ class SwitchboardActivity : Activity() {
         back = null
         when (came) {
             is Back.Allowed -> {
+                // Back too soon for anyone to have answered: the question didn't stay, as when the screen reader's
+                // first start shows something else. Asked once more.
+                if (SystemClock.uptimeMillis() - came.since < TOO_SOON_MS && came.tries < 2) {
+                    return allow(came.reader, came.tries + 1)
+                }
                 Reader.doneAsking(this)
                 Reader.switchTo(this, came.reader)
                 ui.refresh()
@@ -192,5 +220,9 @@ class SwitchboardActivity : Activity() {
     private companion object {
         /** How long a newly turned on screen reader has to connect to Switchboard. */
         const val CONNECT_WAIT_MS = 3_000L
+        /** Sooner than anyone could answer the question about the display. */
+        const val TOO_SOON_MS = 2_000L
+        /** Time to hear why App info opens before it does. */
+        const val BLOCKED_SAY_MS = 6_000L
     }
 }

@@ -69,6 +69,13 @@ decompiled only as a reference (kept outside the repository, never published).
   Backtalk binds such a display before unlock. HIMS's output service and system UI are persistent system apps that run
   then too. The Mobile Screen Reader is only turned off once the chosen reader has connected; if it hasn't 45 s after
   LOCKED_BOOT_COMPLETED, the reader is turned off and the Mobile Screen Reader left alone (`Reader.fallBack`).
+- **Android's restricted settings block a screen reader Switchboard installs** (Android 13+): SandFly, installed
+  through Switchboard's PackageInstaller session (packageSource 0), was turned off right after being turned on
+  (`appops get io.github.aaron_gh.sandfly ACCESS_RESTRICTED_SETTINGS` showed deny with a reject time); Backtalk, installed
+  over adb, wasn't. The person allows it in the app's App info, "Allow restricted settings" (or over adb, `appops set
+  ... ACCESS_RESTRICTED_SETTINGS allow`). Switchboard notices the reader turned off, puts the Mobile Screen Reader back,
+  and opens App info. SandFly's first start also showed its tutorial over its display question, which closed at once;
+  a question back within 2 s is asked again.
 - **Space with G changes the braille grade** (system command 30, systemui `changeViewInputGrade`), whatever Switchboard
   does. The user wants Backtalk or SandFly to get it, or
   their braille table kept in step with the BrailleSense's.
