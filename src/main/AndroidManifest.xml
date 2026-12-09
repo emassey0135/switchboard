@@ -4,6 +4,9 @@
     <!-- Turning the chosen screen reader on and the others off; granted once from a computer over adb
          (pm grant com.extra.han.switchboard android.permission.WRITE_SECURE_SETTINGS). -->
     <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" tools:ignore="ProtectedPermissions" />
+    <!-- Installing Backtalk or SandFly: downloaded, then handed to Android's installer, which asks. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- HIMS turns its Mobile Screen Reader back on as the device starts. -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- Let Switchboard ask to be Backtalk's or SandFly's braille display; each uses it once the user allows it. -->
@@ -58,6 +61,9 @@
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
             </intent-filter>
         </receiver>
+
+        <!-- Android's installer reporting how an install went. -->
+        <receiver android:name=".InstallReceiver" android:exported="false" />
 
         <!-- The step aside scripts, granted to the screen reader Switchboard opens one with. -->
         <provider

@@ -21,12 +21,25 @@ internal enum class Reader(
     /** The step aside script for it, in Switchboard's assets, and how the screen reader takes it; null for none. */
     val script: String? = null,
     val scriptType: String? = null,
+    /** Where it is downloaded from, the SHA-256 of the key its maker signs it with, and roughly how big it is. */
+    val url: String? = null,
+    val cert: String? = null,
+    val size: String? = null,
+    /** The oldest version code that can use Switchboard as its display, through the names Switchboard uses. */
+    val minVersion: Long = 0,
 ) {
     HIMS("hims", "Mobile Screen Reader", "com.selvashc.screenreader", "com.selvashc.screenreader.ScreenReaderService"),
     BACKTALK("backtalk", "Backtalk", "fyi.quin.backtalk", "com.google.android.marvin.talkback.TalkBackService",
-        "braillesense-step-aside.js", "application/javascript"),
+        "braillesense-step-aside.js", "application/javascript",
+        // Backtalk's development builds, which it updates itself from, as Satellite installs it.
+        "https://github.com/trypsynth/backtalk/releases/download/dev/backtalk.apk",
+        "8ddba1d5edf9b7470850b19f756e4755b6a4d99ee793d5d9b608918a91ba0eb0", "100 megabytes"),
     SANDFLY("sandfly", "SandFly", "io.github.aaron_gh.sandfly", "com.google.android.marvin.talkback.TalkBackService",
-        "braillesense-step-aside.lua", "text/x-lua");
+        "braillesense-step-aside.lua", "text/x-lua",
+        // Its releases, rather than its development builds, which change faster than Switchboard is tried with.
+        "https://github.com/aaron-gh/SandFly/releases/latest/download/sandfly.apk",
+        "bd5fd3c56cabfb69fdbc851aae7ba1e955c9e971caab1a8115c61243d46f576a", "250 megabytes",
+        minVersion = 100003153L); // 0.8.0, its own names for the display API
 
     /** Whether Switchboard is its braille display: Backtalk and SandFly. */
     val usesSwitchboard: Boolean get() = this != HIMS
@@ -55,6 +68,7 @@ internal enum class Reader(
         private const val PREFS = "switchboard"
         private const val CHOSEN = "reader"
         private const val CONNECTED = "connected_"
+        private const val SCRIPT = "script_"
         private const val ASKING = "asking_since"
         private const val ASKING_MS = 5 * 60_000L
 
@@ -108,6 +122,12 @@ internal enum class Reader(
             System.currentTimeMillis() - prefs(context).getLong(ASKING, 0L) < ASKING_MS
 
         private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+        /** The step aside script last offered to [reader], by its SHA-256, so a changed one is offered again. */
+        fun scriptOffered(context: Context, reader: Reader): String? = prefs(context).getString(SCRIPT + reader.id, null)
+
+        fun offeredScript(context: Context, reader: Reader, hash: String) =
+            prefs(context).edit().putString(SCRIPT + reader.id, hash).apply()
 
         /** Remembers [reader] as the person's choice, which [keepChosen] then keeps. */
         fun remember(context: Context, reader: Reader) {

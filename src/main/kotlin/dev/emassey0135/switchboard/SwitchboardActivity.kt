@@ -3,18 +3,25 @@ package dev.emassey0135.switchboard
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.provider.Settings
 import android.view.KeyEvent
 import dev.emassey0135.braillesense.session.BrailleSenseSession
+import dev.emassey0135.braillesense.ui.Action
 import dev.emassey0135.braillesense.ui.BrailleSenseUi
 import dev.emassey0135.braillesense.ui.Item
+import java.security.MessageDigest
 
 /**
- * Switchboard's screen, drawn on the BrailleSense SDK: which screen reader reads Android apps (Backtalk, SandFly, or the
- * BrailleSense's own Mobile Screen Reader), and, for Backtalk or SandFly, letting it use the BrailleSense's braille and
- * installing the step aside script. Its package is com.extra.han.*, so the BrailleSense leaves its keys to it.
+ * Switchboard's screen, drawn on the BrailleSense SDK: the screen readers that can read Android apps (Backtalk, SandFly
+ * and the BrailleSense's own Mobile Screen Reader), one of them on. Choosing one does whatever it still needs, in turn:
+ * installs it (downloaded and checked, then Android's installer asks), asks it to let Switchboard be its braille
+ * display the first time, turns it on, and offers its step aside script when that is new to it. Asking again, and the
+ * script again, are in each one's actions (Enter-I). Its package is com.extra.han.*, so the BrailleSense leaves its keys
+ * to it.
  *
  * Backtalk or SandFly can only be answered once it has Switchboard as its display: until then the keys reach it as plain
  * Android keys, and Enter presses whatever has the keyboard's focus, which needn't be what it reads. So its question
@@ -24,8 +31,18 @@ class SwitchboardActivity : Activity() {
     private val session by lazy { BrailleSenseSession(this, BuildConfig.VERSION_NAME) }
     private lateinit var ui: BrailleSenseUi
     private val main = Handler(Looper.getMainLooper())
-    /** The screen reader to switch to on coming back from its question, answered with the Mobile Screen Reader. */
-    private var switchOnReturn: Reader? = null
+    private var resumed = false
+
+    /** What to do on coming back from another app's screen: a question, the installer. */
+    private sealed interface Back {
+        /** Back from the screen reader's question about the display, answered with the Mobile Screen Reader. */
+        data class Allowed(val reader: Reader) : Back
+        /** Back from the screen reader's question about its step aside script. */
+        data class Script(val reader: Reader, val hash: String) : Back
+        /** The screen reader was installed while Switchboard was away. */
+        data class Installed(val reader: Reader) : Back
+    }
+    private var back: Back? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -35,88 +52,125 @@ class SwitchboardActivity : Activity() {
         ui.list("Switchboard", items = ::rows)
     }
 
-    private fun rows(): List<Item> = buildList {
-        val on = Reader.enabled(this@SwitchboardActivity)
-        for (reader in listOf(Reader.BACKTALK, Reader.SANDFLY, Reader.HIMS)) {
+    private fun rows(): List<Item> {
+        val on = Reader.enabled(this)
+        return listOf(Reader.BACKTALK, Reader.SANDFLY, Reader.HIMS).map { reader ->
+            val installed = reader.installed(this)
             val detail = when {
                 reader == on -> "on"
-                !reader.installed(this@SwitchboardActivity) -> "not installed"
+                !installed -> "not installed"
                 else -> ""
             }
-            add(Item(reader.id, reader.label, open = { choose(reader) }, detail = detail))
-        }
-        if (on != null && on.usesSwitchboard) {
-            if (!Reader.hasConnected(this@SwitchboardActivity, on)) {
-                add(Item("allow", "Let ${on.label} use the BrailleSense's braille", open = { allow(on) }))
-            }
-            add(Item("script", "Install the step aside script in ${on.label}", open = { installScript(on) }))
+            val actions = if (reader.usesSwitchboard && installed) listOfNotNull(
+                Action("Ask again to use the BrailleSense's braille", 'a') { allow(reader) },
+                if (reader == on) Action("Install the step aside script again", 's') { offerScript(reader) } else null,
+            ) else emptyList()
+            Item(reader.id, reader.label, open = { choose(reader) }, actions = actions, detail = detail)
         }
     }
 
-    /** Makes [reader] the screen reader for Android apps. */
-    private fun choose(reader: Reader) {
-        when {
-            reader == Reader.enabled(this) -> {
-                Reader.remember(this, reader)
-                return ui.announce("${reader.label} is on already")
-            }
-            !reader.installed(this) -> return ui.announce("${reader.label} isn't installed")
-            !Reader.canSwitch(this) -> return ui.announce(
-                "Switchboard needs a permission given from a computer before it can change the screen reader")
+    /** Makes [reader] the screen reader for Android apps, doing whatever it still needs. */
+    private fun choose(reader: Reader) = ui.launch {
+        if (!Reader.canSwitch(this)) return@launch ui.announce(
+            "Switchboard needs a permission given from a computer before it can change the screen reader")
+        if (reader.installed(this)) return@launch next(reader)
+        if (reader.url == null) return@launch ui.announce("${reader.label} isn't installed")
+        if (!Installer.canInstall(this)) {
+            ui.announce("Allow Switchboard to install apps, then choose ${reader.label} again")
+            return@launch start(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
         }
-        // The first time, it asks whether Switchboard may be its display: that is answered first.
-        if (reader.usesSwitchboard && !Reader.hasConnected(this, reader)) return allow(reader)
-        Reader.switchTo(this, reader)
-        ui.announce("${reader.label} is on")
+        if (!ui.confirm("${reader.label} isn't installed. Download and install it? It is about ${reader.size}.")) {
+            return@launch
+        }
+        Installer.finished = { problem -> main.post { installed(reader, problem) } }
+        Installer.install(this, reader) { text -> main.post { ui.announce(text) } }
+    }
+
+    private fun installed(reader: Reader, problem: String?) {
+        Installer.finished = null
+        if (problem != null) return ui.announce(problem)
+        ui.announce("${reader.label} is installed")
         ui.refresh()
+        if (resumed) next(reader) else back = Back.Installed(reader)
+    }
+
+    /** What [reader], installed, still needs: allowing the display, being turned on, its script. */
+    private fun next(reader: Reader) {
+        if (reader.usesSwitchboard && !Reader.hasConnected(this, reader)) return allow(reader)
+        if (reader == Reader.enabled(this)) Reader.remember(this, reader) else Reader.switchTo(this, reader)
+        ui.refresh()
+        if (reader.usesSwitchboard) whenConnected(reader) else ui.announce("${reader.label} is on")
     }
 
     /**
      * Opens the screen reader's question about whether Switchboard may be its braille display, with the Mobile Screen
-     * Reader on to answer it, and switches to it on coming back.
+     * Reader on to answer it, and turns it on on coming back.
      */
     private fun allow(reader: Reader) {
-        if (!Reader.canSwitch(this)) return ui.announce(
-            "Switchboard needs a permission given from a computer before it can change the screen reader")
         Reader.turnOnForNow(this, Reader.HIMS)
-        switchOnReturn = reader
-        start(reader.askToAllow(), reader)
+        back = Back.Allowed(reader)
+        start(reader.askToAllow())
     }
 
-    /** Opens the step aside script with the screen reader, which asks before installing it. */
-    private fun installScript(reader: Reader) = start(
-        Intent(Intent.ACTION_VIEW).setDataAndType(ScriptProvider.uri(reader), reader.scriptType).setPackage(reader.pkg)
-            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK),
-        reader)
+    /** Once [reader] has had time to connect: its script if that is new to it, or what went wrong. */
+    private fun whenConnected(reader: Reader) = main.postDelayed({
+        if (isFinishing) return@postDelayed
+        ui.refresh()
+        when {
+            BrailleSenseDisplay.connected != reader -> ui.announce("${reader.label} is on, but it isn't using the " +
+                "BrailleSense's braille. In its actions, choose Ask again to use the BrailleSense's braille.")
+            Reader.scriptOffered(this, reader) != scriptHash(reader) -> offerScript(reader)
+            else -> ui.announce("${reader.label} is on")
+        }
+    }, CONNECT_WAIT_MS)
 
-    private fun start(intent: Intent, reader: Reader) {
+    /** Opens the step aside script with the screen reader, which asks before installing it. */
+    private fun offerScript(reader: Reader) {
+        back = Back.Script(reader, scriptHash(reader))
+        start(Intent(Intent.ACTION_VIEW).setDataAndType(ScriptProvider.uri(reader), reader.scriptType)
+            .setPackage(reader.pkg).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+
+    /** The step aside script's SHA-256, so that a changed one is offered again. */
+    private fun scriptHash(reader: Reader): String {
+        val bytes = assets.open(reader.script ?: return "").use { it.readBytes() }
+        return MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+    }
+
+    private fun start(intent: Intent) {
         try {
             startActivity(intent)
         } catch (e: ActivityNotFoundException) {
-            ui.announce("This version of ${reader.label} can't do that")
+            back = null
+            Reader.doneAsking(this)
+            ui.announce("That isn't possible with this version")
         }
     }
 
     override fun onResume() {
         super.onResume()
+        resumed = true
         session.resumed()
-        switchOnReturn?.let { reader ->
-            switchOnReturn = null
-            Reader.doneAsking(this)
-            Reader.switchTo(this, reader)
-            // Once allowed, it connects at once; Switchboard's screen says whether it did.
-            main.postDelayed({
-                if (isFinishing) return@postDelayed
-                ui.announce(if (BrailleSenseDisplay.connected == reader) "${reader.label} is on" else
-                    "${reader.label} is on, but it isn't using the BrailleSense's braille. Choose Let ${reader.label} " +
-                        "use the BrailleSense's braille to be asked again.")
-                ui.refresh()
-            }, CONNECT_WAIT_MS)
-        }
         ui.refresh()
+        val came = back ?: return
+        back = null
+        when (came) {
+            is Back.Allowed -> {
+                Reader.doneAsking(this)
+                Reader.switchTo(this, came.reader)
+                ui.refresh()
+                whenConnected(came.reader)
+            }
+            is Back.Script -> {
+                Reader.offeredScript(this, came.reader, came.hash)
+                ui.announce("${came.reader.label} is on")
+            }
+            is Back.Installed -> next(came.reader)
+        }
     }
 
     override fun onPause() {
+        resumed = false
         session.paused()
         super.onPause()
     }
@@ -128,6 +182,7 @@ class SwitchboardActivity : Activity() {
 
     override fun onDestroy() {
         main.removeCallbacksAndMessages(null)
+        Installer.finished = null
         session.destroyed()
         super.onDestroy()
     }
