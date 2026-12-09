@@ -28,11 +28,15 @@ class KeysTest {
         assertEquals(KeyAction.Command("TOGGLE_BRAILLE_GRADE"), Keys.action(Keys.GRADE_CHORD))
     }
 
-    @Test fun scrollKeysPan() {
-        assertEquals(KeyAction.Command("NAV_PAN_UP"), Keys.action(Chords.SCROLL_LEFT_UP))
+    @Test fun rightScrollKeysPanAndLeftOnesMoveByItem() {
         assertEquals(KeyAction.Command("NAV_PAN_UP"), Keys.action(Chords.SCROLL_RIGHT_UP))
-        assertEquals(KeyAction.Command("NAV_PAN_DOWN"), Keys.action(Chords.SCROLL_LEFT_DOWN))
         assertEquals(KeyAction.Command("NAV_PAN_DOWN"), Keys.action(Chords.SCROLL_RIGHT_DOWN))
+        assertEquals(KeyAction.Command("NAV_ITEM_PREVIOUS"), Keys.action(Chords.SCROLL_LEFT_UP))
+        assertEquals(KeyAction.Command("NAV_ITEM_NEXT"), Keys.action(Chords.SCROLL_LEFT_DOWN))
+    }
+
+    @Test fun theRedrawChordIsSpaceR() {
+        assertEquals(0xBC00, Keys.REDRAW_CHORD)
     }
 
     @Test fun otherKeysAreLeftToTheDevice() {

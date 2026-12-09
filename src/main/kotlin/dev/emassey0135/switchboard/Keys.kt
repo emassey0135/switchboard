@@ -13,8 +13,9 @@ internal sealed interface KeyAction {
 
 /**
  * The BrailleSense's keys as a braille display's, for Backtalk or SandFly: their own braille commands apply, as on any
- * other display, so the dots go through as they are, Backspace as dot 7 and Enter as dot 8. The panning keys are the
- * scroll keys. A key that isn't one of those (a function key, Control, Alt, the cursor keys) is left to the device,
+ * other display, so the dots go through as they are, Backspace as dot 7 and Enter as dot 8. The right scroll keys pan,
+ * and the left ones move by item, as the rocker keys beside many displays' cells do with TalkBack. A key that isn't one
+ * of those (a function key, Control, Alt, the cursor keys) is left to the device,
  * which turns it into an Android key (F3 is Tab, F4 Escape).
  *
  * Space with G is the BrailleSense's own grade, which its system UI changes whatever happens here, and the BrailleSense
@@ -33,12 +34,21 @@ internal object Keys {
         if (chord == 0) return null
         when (chord) {
             GRADE_CHORD -> return KeyAction.Command("TOGGLE_BRAILLE_GRADE")
-            Chords.SCROLL_LEFT_UP, Chords.SCROLL_RIGHT_UP -> return KeyAction.Command("NAV_PAN_UP")
-            Chords.SCROLL_LEFT_DOWN, Chords.SCROLL_RIGHT_DOWN -> return KeyAction.Command("NAV_PAN_DOWN")
+            Chords.SCROLL_RIGHT_UP -> return KeyAction.Command("NAV_PAN_UP")
+            Chords.SCROLL_RIGHT_DOWN -> return KeyAction.Command("NAV_PAN_DOWN")
+            Chords.SCROLL_LEFT_UP -> return KeyAction.Command("NAV_ITEM_PREVIOUS")
+            Chords.SCROLL_LEFT_DOWN -> return KeyAction.Command("NAV_ITEM_NEXT")
         }
         if (chord and BRAILLE.inv() != 0) return null
         return KeyAction.Braille(dots(chord), chord and Chords.SPACE != 0)
     }
+
+    /**
+     * Space with R, which HIMS's system UI sends itself after a system key that shows a message (Space-G's grade, the
+     * time), to have the Mobile Screen Reader put its line back: it means nothing to Backtalk or SandFly, where Space
+     * with those dots is recent apps.
+     */
+    const val REDRAW_CHORD: Int = Chords.SPACE or Chords.DOT1 or Chords.DOT2 or Chords.DOT3 or Chords.DOT5
 
     /** The dots of [chord] as a braille display gives them: bit 0 for dot 1 up to bit 7 for dot 8. */
     fun dots(chord: Int): Int {

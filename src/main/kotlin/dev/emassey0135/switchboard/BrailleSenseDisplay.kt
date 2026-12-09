@@ -26,6 +26,10 @@ internal const val TAG = "Switchboard"
  * kept, to show once it does again. The display is never given back as an app of the BrailleSense's own would give it
  * back on leaving, since that also stops HIMS's speech, which would cut off the app being switched to: what HIMS's apps
  * show simply replaces Switchboard's cells, and Switchboard stops writing while they are in front.
+ *
+ * The cells are shown in HIMS's terminal mode, as for another screen reader's display, so that dots 7 and 8 (the
+ * cursor, computer braille) aren't dropped in six-dot mode; it is turned off again while HIMS's apps are in front, as
+ * HIMS's launcher does too, so that they look as they always do.
  */
 internal abstract class BrailleSenseDisplay : Service() {
     /** The screen reader's side of the display: the same four calls in either API. */
@@ -44,6 +48,10 @@ internal abstract class BrailleSenseDisplay : Service() {
     private var taken = false
     /** Cells that came while the screen reader didn't read the app in front, to show once it does. */
     private var waiting: ByteArray? = null
+    /** Whether the cells are in terminal mode, which is on while the screen reader's cells are in front. */
+    private var terminal = false
+    /** When the last system key came, after which HIMS's system UI may send Space-R itself ([Keys.REDRAW_CHORD]). */
+    @Volatile private var systemKeyAt = 0L
 
     /** The display's binder, in the screen reader's API, which calls [hostConnected] with its host. */
     abstract fun display(): IBinder
@@ -79,7 +87,12 @@ internal abstract class BrailleSenseDisplay : Service() {
 
     /** The screen reader's cells, one byte each, bit 0 for dot 1. */
     fun showCells(cells: ByteArray) {
-        if (readerInFront()) show(cells) else synchronized(this) { waiting = cells.copyOf() }
+        if (readerInFront()) {
+            show(cells)
+        } else {
+            synchronized(this) { waiting = cells.copyOf() }
+            notReading()
+        }
     }
 
     @Synchronized private fun show(cells: ByteArray) {
@@ -88,7 +101,18 @@ internal abstract class BrailleSenseDisplay : Service() {
             output.claim()
             taken = true
         }
+        if (!terminal) {
+            output.terminalCells(true)
+            terminal = true
+        }
         output.cells(cells, -1)
+    }
+
+    /** A HIMS app (or one of its dialogs) is in front: its cells are shown as HIMS shows them. */
+    @Synchronized private fun notReading() {
+        if (!terminal) return
+        output.terminalCells(false)
+        terminal = false
     }
 
     /** The screen reader reads the app in front again: what it showed meanwhile goes on the display. */
@@ -106,15 +130,21 @@ internal abstract class BrailleSenseDisplay : Service() {
     private fun onKey(code: Int, value: Int, data: String?): Boolean {
         val h = host ?: return false
         // Routing: a cell touched with a front Cursor button held, counted from 1.
+        if (code > 0) {
+            systemKeyAt = android.os.SystemClock.uptimeMillis()
+            return false
+        }
         if (code == ROUTING) {
-            if (!readerInFront()) return false
+            if (!readerInFront()) return notReading().let { false }
             readingAgain()
             safely("route") { h.command("ROUTE", value - 1) }
             return true
         }
         if (code != CHORD) return false
-        val action = Keys.chordOf(data)?.let(Keys::action) ?: return false
-        if (!readerInFront()) return false
+        val chord = Keys.chordOf(data) ?: return false
+        if (chord == Keys.REDRAW_CHORD && android.os.SystemClock.uptimeMillis() - systemKeyAt < REDRAW_MS) return false
+        val action = Keys.action(chord) ?: return false
+        if (!readerInFront()) return notReading().let { false }
         readingAgain()
         when (action) {
             is KeyAction.Braille -> safely("brailleKeys") { h.brailleKeys(action.dots, action.space) }
@@ -137,5 +167,7 @@ internal abstract class BrailleSenseDisplay : Service() {
         const val DEFAULT_CELLS = 40
         const val CHORD = -1
         const val ROUTING = -7
+        /** How soon after a system key HIMS's system UI sends its Space-R. */
+        const val REDRAW_MS = 1500L
     }
 }
