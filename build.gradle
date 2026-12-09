@@ -5,7 +5,7 @@ plugins {
 }
 
 // Release builds are signed with the key described in keystore.properties (not committed), when it exists:
-// storeFile, storePassword, keyAlias, keyPassword.
+// storeFile, storePassword, keyAlias, keyPassword. GitHub Actions writes it from the repository's secrets.
 def keystoreFile = rootProject.file('keystore.properties')
 def keystore = new Properties()
 if (keystoreFile.exists()) {
@@ -22,6 +22,8 @@ android {
         // Every BrailleSense 7 runs Android 15.
         minSdk = 35
         targetSdk = 35
+        // GitHub Actions gives each build the number of commits as its version code, so that every build is newer than
+        // the ones before it, and adds -dev.N to the name of builds that aren't releases.
         versionCode = (findProperty('versionCode') ?: '1') as int
         versionName = '0.1.0' + (findProperty('versionSuffix') ?: '')
         ndk {
@@ -48,6 +50,12 @@ android {
                 keyPassword = keystore['keyPassword']
             }
         }
+    }
+
+    lint {
+        // Android 15 is every BrailleSense 7; it isn't a Play Store app, and runs on nothing else (no ChromeOS, no x86).
+        // The BrailleSense's launcher lists apps by name, with no icon, and Switchboard keeps nothing to back up.
+        disable 'OldTargetApi', 'ChromeOsAbiSupport', 'MissingApplicationIcon', 'DataExtractionRules'
     }
 
     buildTypes {

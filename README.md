@@ -48,7 +48,8 @@ To go back to the BrailleSense as it came, choose Mobile Screen Reader in Switch
 Switchboard builds with Gradle and JDK 21: `./gradlew assembleDebug`. Its screens and its use of the BrailleSense's
 keys, speech and cells are drawn on the [BrailleSense SDK](https://github.com/emassey0135/braillesense-sdk), a git
 submodule: clone with `git clone --recurse-submodules`, or run `git submodule update --init` in a clone made without
-it. The SDK builds liblouis with the Android NDK.
+it. The SDK builds liblouis with the Android NDK. GitHub Actions builds each push, signs it with Switchboard's release
+key, and publishes it as the "dev" pre-release; each version tag is published as a release.
 
 ## License
 
