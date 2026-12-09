@@ -10,8 +10,8 @@ import android.provider.Settings
 
 /**
  * Keeps the screen reader the person chose ([Reader.keepChosen]): HIMS turns its Mobile Screen Reader back on when its
- * output service starts, at every start of the device and after it restarts. Watched while Switchboard runs, which it
- * does while Backtalk or SandFly has it as its display, and checked as the device starts.
+ * output service starts, at every start of the device and after it restarts. Watched while Backtalk or SandFly has
+ * Switchboard as its display, which can be before the device is first unlocked.
  */
 internal class ReaderGuard(private val context: Context) {
     private val main = Handler(Looper.getMainLooper())
@@ -19,26 +19,41 @@ internal class ReaderGuard(private val context: Context) {
         override fun onChange(selfChange: Boolean) = Reader.keepChosen(context)
     }
 
+    private var watching = false
+
+    /** Starts watching, once, and keeps the choice now. */
     fun start() {
-        context.contentResolver.registerContentObserver(
-            Settings.Secure.getUriFor(Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES), false, observer)
+        if (!watching) {
+            context.contentResolver.registerContentObserver(
+                Settings.Secure.getUriFor(Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES), false, observer)
+            watching = true
+        }
         Reader.keepChosen(context)
     }
 
-    fun stop() = context.contentResolver.unregisterContentObserver(observer)
+    fun stop() {
+        if (!watching) return
+        watching = false
+        context.contentResolver.unregisterContentObserver(observer)
+    }
 }
 
 /**
- * As the device starts: HIMS's output service turns its screen reader on as it starts, which can be after this, so the
- * choice is checked again for a while.
+ * As the device starts, before it is first unlocked: if the chosen screen reader hasn't connected to Switchboard by
+ * [FALL_BACK_MS], the Mobile Screen Reader is left to read alone ([Reader.fallBack]).
  */
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action != Intent.ACTION_BOOT_COMPLETED) return
+        if (intent.action != Intent.ACTION_LOCKED_BOOT_COMPLETED) return
         val app = context.applicationContext
         val pending = goAsync()
-        val main = Handler(Looper.getMainLooper())
-        for (delay in longArrayOf(0, 5_000, 15_000, 30_000)) main.postDelayed({ Reader.keepChosen(app) }, delay)
-        main.postDelayed({ pending.finish() }, 31_000)
+        Handler(Looper.getMainLooper()).postDelayed({
+            try { Reader.fallBack(app) } finally { pending.finish() }
+        }, FALL_BACK_MS)
+    }
+
+    private companion object {
+        /** Within a broadcast's time, and long after Backtalk or SandFly normally connects. */
+        const val FALL_BACK_MS = 45_000L
     }
 }

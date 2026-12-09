@@ -73,7 +73,7 @@ internal abstract class BrailleSenseDisplay : Service() {
         super.onCreate()
         systemUi = SystemUi(this).also { it.bind() }
         settings = BrailleSettings(this)
-        guard = ReaderGuard(this).also { it.start() }
+        guard = ReaderGuard(this)
         terminalCells = TerminalCells(this).also { it.bind() }
         output = HanOutputClient(this, trace = BuildConfig.DEBUG, tag = TAG).also {
             it.measured = { host?.let { h -> safely("start") { h.start(NAME, it.width) } } }
@@ -101,6 +101,8 @@ internal abstract class BrailleSenseDisplay : Service() {
         host = h
         connected = reader
         Reader.connected(this, reader)
+        // Now that the screen reader has the keys, the Mobile Screen Reader can be kept off.
+        guard.start()
         if (input == null) {
             input = HanInputClient(this) { code, value, data -> onKey(code, value, data) }.also { it.claim() }
         }
@@ -138,7 +140,8 @@ internal abstract class BrailleSenseDisplay : Service() {
      */
     private fun redraw() {
         val afterMessage = SystemClock.uptimeMillis() - systemKeyAt < SYSTEM_REDRAW_MS
-        val delay = if (afterMessage) settings.also { it.refresh() }.messageMillis else 0L
+        // HIMS's settings provider may not answer before the device is first unlocked: then the default time.
+        val delay = if (afterMessage) settings.also { runCatching { it.refresh() } }.messageMillis else 0L
         main.postDelayed({
             val line = synchronized(this) { last } ?: return@postDelayed
             if (readerInFront()) show(line)

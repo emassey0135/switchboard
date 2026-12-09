@@ -62,6 +62,13 @@ decompiled only as a reference (kept outside the repository, never published).
 - **HIMS's system UI sends Space-R itself** (`statusDisplay`, `injectKey(48128, 0, 48128)`) right after a system key
   that shows a message, such as Space-G; it looks exactly like a press, so Switchboard ignores Space-R within 1.5 s of
   a system key. Passed on, Backtalk took it as recent apps.
+- **Before the first unlock after a start**, Android only runs apps marked direct-boot aware. Switchboard wasn't, so
+  on the lock screen Backtalk had no display while HIMS had turned its Mobile Screen Reader back on: both acted on the
+  keys, and a password couldn't be typed (2026-12-09). The display services and the boot receiver are direct-boot
+  aware now, its settings in device-protected storage (moved there from the ordinary storage once unlocked), and
+  Backtalk binds such a display before unlock. HIMS's output service and system UI are persistent system apps that run
+  then too. The Mobile Screen Reader is only turned off once the chosen reader has connected; if it hasn't 45 s after
+  LOCKED_BOOT_COMPLETED, the reader is turned off and the Mobile Screen Reader left alone (`Reader.fallBack`).
 - **Space with G changes the braille grade** (system command 30, systemui `changeViewInputGrade`), whatever Switchboard
   does. The user wants Backtalk or SandFly to get it, or
   their braille table kept in step with the BrailleSense's.

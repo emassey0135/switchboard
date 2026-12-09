@@ -39,6 +39,7 @@
         <!-- The BrailleSense's keys and cells as a braille display for Backtalk; only Backtalk can bind it. -->
         <service
             android:name=".BacktalkDisplayService"
+            android:directBootAware="true"
             android:exported="true"
             android:permission="fyi.quin.backtalk.permission.BIND_BRAILLE_DISPLAY">
             <intent-filter>
@@ -49,6 +50,7 @@
         <!-- The same for SandFly, through its own names; only SandFly can bind it. -->
         <service
             android:name=".SandFlyDisplayService"
+            android:directBootAware="true"
             android:exported="true"
             android:permission="io.github.aaron_gh.sandfly.permission.BIND_BRAILLE_DISPLAY">
             <intent-filter>
@@ -56,9 +58,11 @@
             </intent-filter>
         </service>
 
-        <receiver android:name=".BootReceiver" android:exported="false">
+        <!-- The display services and this run before the device is first unlocked after it starts, as the lock screen
+             needs the keys too; Switchboard's own screen doesn't. -->
+        <receiver android:name=".BootReceiver" android:directBootAware="true" android:exported="false">
             <intent-filter>
-                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED" />
             </intent-filter>
         </receiver>
 

@@ -82,7 +82,7 @@ internal enum class Reader(
 
         /** The one the person chose in Switchboard; null if they never chose. */
         fun chosen(context: Context): Reader? =
-            withId(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(CHOSEN, null))
+            withId(prefs(context).getString(CHOSEN, null))
 
         /** Whether Switchboard may change which accessibility services are on (granted over adb). */
         fun canSwitch(context: Context): Boolean =
@@ -99,10 +99,10 @@ internal enum class Reader(
 
         /** Whether [reader] has used Switchboard as its display: it has been allowed. */
         fun hasConnected(context: Context, reader: Reader): Boolean =
-            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(CONNECTED + reader.id, false)
+            prefs(context).getBoolean(CONNECTED + reader.id, false)
 
         fun connected(context: Context, reader: Reader) {
-            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(CONNECTED + reader.id, true).apply()
+            prefs(context).edit().putBoolean(CONNECTED + reader.id, true).apply()
         }
 
         /**
@@ -121,7 +121,21 @@ internal enum class Reader(
         private fun asking(context: Context): Boolean =
             System.currentTimeMillis() - prefs(context).getLong(ASKING, 0L) < ASKING_MS
 
-        private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        /**
+         * Switchboard's few settings, in the storage that can be read before the device is first unlocked after it
+         * starts, as Switchboard runs then (the lock screen needs the keys too). Moved there from the ordinary storage
+         * once the device is unlocked.
+         */
+        private fun prefs(context: Context): android.content.SharedPreferences {
+            val device = context.createDeviceProtectedStorageContext()
+            if (!moved && context.getSystemService(android.os.UserManager::class.java).isUserUnlocked) {
+                device.moveSharedPreferencesFrom(context, PREFS)
+                moved = true
+            }
+            return device.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        }
+
+        @Volatile private var moved = false
 
         /** The step aside script last offered to [reader], by its SHA-256, so a changed one is offered again. */
         fun scriptOffered(context: Context, reader: Reader): String? = prefs(context).getString(SCRIPT + reader.id, null)
@@ -129,18 +143,34 @@ internal enum class Reader(
         fun offeredScript(context: Context, reader: Reader, hash: String) =
             prefs(context).edit().putString(SCRIPT + reader.id, hash).apply()
 
+        /**
+         * The chosen screen reader never connected to Switchboard after the device started: it is turned off, and the
+         * Mobile Screen Reader left on alone, rather than the two both acting on every key. The choice is kept, and
+         * choosing it again in Switchboard turns it back on.
+         */
+        fun fallBack(context: Context) {
+            val chosen = chosen(context) ?: return
+            if (!chosen.usesSwitchboard || BrailleSenseDisplay.connected == chosen || !canSwitch(context)) return
+            if (enabled(context) == HIMS && enabledServices(context).none { packageOf(it) == chosen.pkg }) return
+            Log.w(TAG, "${chosen.label} didn't connect after the device started: leaving the Mobile Screen Reader on")
+            write(context, HIMS)
+        }
+
         /** Remembers [reader] as the person's choice, which [keepChosen] then keeps. */
         fun remember(context: Context, reader: Reader) {
-            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(CHOSEN, reader.id).apply()
+            prefs(context).edit().putString(CHOSEN, reader.id).apply()
         }
 
         /**
          * Puts the person's choice back if something turned another screen reader on: HIMS turns its Mobile Screen
-         * Reader on whenever its output service starts, as at every start of the device.
+         * Reader on whenever its output service starts, as at every start of the device. Only once the chosen screen
+         * reader has the BrailleSense's keys through Switchboard, if it uses Switchboard: until then the Mobile Screen
+         * Reader is all there is to unlock the device with.
          */
         fun keepChosen(context: Context) {
             val chosen = chosen(context) ?: return
             if (asking(context)) return
+            if (chosen.usesSwitchboard && BrailleSenseDisplay.connected != chosen) return
             val services = enabledServices(context)
             val others = entries.filter { it != chosen }.map { it.pkg }
             val chosenOn = services.any { packageOf(it) == chosen.pkg }
