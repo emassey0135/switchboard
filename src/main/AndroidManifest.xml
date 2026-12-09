@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
-    <!-- Which app is in front, from usage stats; granted over adb (appops set ... GET_USAGE_STATS allow). -->
-    <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" tools:ignore="ProtectedPermissions" />
-
+    <!-- Turning the chosen screen reader on and the others off; granted once from a computer over adb
+         (pm grant com.extra.han.switchboard android.permission.WRITE_SECURE_SETTINGS). -->
+    <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" tools:ignore="ProtectedPermissions" />
+    <!-- HIMS turns its Mobile Screen Reader back on as the device starts. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- Let Switchboard ask to be Backtalk's or SandFly's braille display; each uses it once the user allows it. -->
     <uses-permission android:name="fyi.quin.backtalk.permission.BRAILLE_DISPLAY" />
     <uses-permission android:name="io.github.aaron_gh.sandfly.permission.BRAILLE_DISPLAY" />
@@ -13,11 +13,26 @@
     <queries>
         <!-- HIMS's system UI, which knows the app in front and its own dialogs. -->
         <package android:name="com.selvashc.systemui" />
+        <package android:name="com.selvashc.screenreader" />
         <package android:name="fyi.quin.backtalk" />
         <package android:name="io.github.aaron_gh.sandfly" />
     </queries>
 
-    <application android:label="Switchboard">
+    <application
+        android:allowBackup="false"
+        android:label="Switchboard"
+        android:theme="@android:style/Theme.DeviceDefault">
+        <!-- The BrailleSense's launcher lists com.extra.han.* apps in its Programs menu. -->
+        <activity
+            android:name=".SwitchboardActivity"
+            android:exported="true"
+            android:launchMode="singleTask">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
         <!-- The BrailleSense's keys and cells as a braille display for Backtalk; only Backtalk can bind it. -->
         <service
             android:name=".BacktalkDisplayService"
@@ -38,15 +53,17 @@
             </intent-filter>
         </service>
 
-        <!-- For trying the device out: started over adb only (DUMP is the shell's), and to go once Switchboard works. -->
-        <service
-            android:name=".ProbeService"
-            android:exported="true"
-            android:foregroundServiceType="specialUse"
-            android:permission="android.permission.DUMP">
-            <property
-                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="Reads the braille keyboard while other apps are in front" />
-        </service>
+        <receiver android:name=".BootReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- The step aside scripts, granted to the screen reader Switchboard opens one with. -->
+        <provider
+            android:name=".ScriptProvider"
+            android:authorities="com.extra.han.switchboard.scripts"
+            android:exported="false"
+            android:grantUriPermissions="true" />
     </application>
 </manifest>

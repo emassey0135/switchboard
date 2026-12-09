@@ -17,7 +17,8 @@ android {
     compileSdk = 37
 
     defaultConfig {
-        applicationId = 'dev.emassey0135.switchboard'
+        // The BrailleSense leaves the keys to an app of its own, which it knows by a com.extra.han.* name.
+        applicationId = 'com.extra.han.switchboard'
         // Every BrailleSense 7 runs Android 15.
         minSdk = 35
         targetSdk = 35

@@ -66,7 +66,12 @@ decompiled only as a reference (kept outside the repository, never published).
   does. The user wants Backtalk or SandFly to get it, or
   their braille table kept in step with the BrailleSense's.
 
-## Trying it out
+## Its parts
 
-`ProbeService` (debug, started over adb, see its KDoc) logs each chord under `SwitchboardProbe` with the app in front,
-and can take chords for 20 seconds.
+- Package `com.extra.han.switchboard` (Kotlin namespace `dev.emassey0135.switchboard`): the BrailleSense only leaves
+  the keys to its own apps, known by that name, and the step aside scripts treat it as one.
+- `BrailleSenseDisplay` (with `BacktalkDisplayService`, `SandFlyDisplayService`): keys, cells, terminal mode, Space-R.
+- `Reader`: which screen reader is on, switching with WRITE_SECURE_SETTINGS (`pm grant com.extra.han.switchboard
+  android.permission.WRITE_SECURE_SETTINGS`); `ReaderGuard` and `BootReceiver` turn the Mobile Screen Reader back off.
+- `SwitchboardActivity`, on the SDK's screens; `ScriptProvider` and `assets/braillesense-step-aside.{js,lua}`.
+- With Backtalk on and no step aside script, Backtalk spoke over HIMS's apps (double speech).

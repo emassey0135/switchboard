@@ -19,4 +19,6 @@ internal class SandFlyDisplayService : BrailleSenseDisplay() {
     }
 
     override fun display(): IBinder = display
+
+    override val reader: Reader = Reader.SANDFLY
 }

@@ -9,6 +9,9 @@ internal sealed interface KeyAction {
 
     /** One of the screen reader's braille display commands, by its name without `CMD_`. */
     data class Command(val name: String, val argument: Int = 0) : KeyAction
+
+    /** The screen reader's line back on the display. */
+    data object Redraw : KeyAction
 }
 
 /**
@@ -21,19 +24,30 @@ internal sealed interface KeyAction {
  * Space with G is the BrailleSense's own grade, which its system UI changes whatever happens here, and the BrailleSense
  * has three (contracted, uncontracted and computer braille) where these two have two; so their grade has a chord of
  * its own that neither uses: Backspace with Enter and G.
+ *
+ * Space with R puts the screen reader's line back on the display ([KeyAction.Redraw]), as it does on the BrailleSense,
+ * where HIMS's system UI also sends it itself after a message (the grade, the time) and on unlocking. Backtalk and
+ * SandFly have recent apps on it, so recent apps is Backspace with Enter and R, which neither uses.
  */
 internal object Keys {
     private const val DOTS_1_TO_6 = Chords.DOT1 or Chords.DOT2 or Chords.DOT3 or Chords.DOT4 or Chords.DOT5 or Chords.DOT6
     private const val BRAILLE = DOTS_1_TO_6 or Chords.DOT7 or Chords.DOT8 or Chords.SPACE
     private const val G = Chords.DOT1 or Chords.DOT2 or Chords.DOT4 or Chords.DOT5
+    private const val R = Chords.DOT1 or Chords.DOT2 or Chords.DOT3 or Chords.DOT5
     /** Backspace with Enter and G: the screen reader's own braille grade. */
     const val GRADE_CHORD: Int = Chords.BACKSPACE or Chords.ENTER or G
+    /** Backspace with Enter and R: Android's recent apps (the BrailleSense's own task list is F1 with F4). */
+    const val RECENTS_CHORD: Int = Chords.BACKSPACE or Chords.ENTER or R
+    /** Space with R: the line back on the display. */
+    const val REDRAW_CHORD: Int = Chords.SPACE or R
 
     /** What [chord], the raw chord `han_brailleinput` reports, does; null to leave it to the device. */
     fun action(chord: Int): KeyAction? {
         if (chord == 0) return null
         when (chord) {
             GRADE_CHORD -> return KeyAction.Command("TOGGLE_BRAILLE_GRADE")
+            RECENTS_CHORD -> return KeyAction.Command("GLOBAL_RECENTS")
+            REDRAW_CHORD -> return KeyAction.Redraw
             Chords.SCROLL_RIGHT_UP -> return KeyAction.Command("NAV_PAN_UP")
             Chords.SCROLL_RIGHT_DOWN -> return KeyAction.Command("NAV_PAN_DOWN")
             Chords.SCROLL_LEFT_UP -> return KeyAction.Command("NAV_ITEM_PREVIOUS")
@@ -42,13 +56,6 @@ internal object Keys {
         if (chord and BRAILLE.inv() != 0) return null
         return KeyAction.Braille(dots(chord), chord and Chords.SPACE != 0)
     }
-
-    /**
-     * Space with R, which HIMS's system UI sends itself after a system key that shows a message (Space-G's grade, the
-     * time), to have the Mobile Screen Reader put its line back: it means nothing to Backtalk or SandFly, where Space
-     * with those dots is recent apps.
-     */
-    const val REDRAW_CHORD: Int = Chords.SPACE or Chords.DOT1 or Chords.DOT2 or Chords.DOT3 or Chords.DOT5
 
     /** The dots of [chord] as a braille display gives them: bit 0 for dot 1 up to bit 7 for dot 8. */
     fun dots(chord: Int): Int {

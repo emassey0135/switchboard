@@ -35,8 +35,9 @@ class KeysTest {
         assertEquals(KeyAction.Command("NAV_ITEM_NEXT"), Keys.action(Chords.SCROLL_LEFT_DOWN))
     }
 
-    @Test fun theRedrawChordIsSpaceR() {
-        assertEquals(0xBC00, Keys.REDRAW_CHORD)
+    @Test fun spaceRRedrawsAndBackspaceEnterRIsRecentApps() {
+        assertEquals(KeyAction.Redraw, Keys.action(0xBC00))
+        assertEquals(KeyAction.Command("GLOBAL_RECENTS"), Keys.action(0xBC00 - Chords.SPACE + Chords.BACKSPACE + Chords.ENTER))
     }
 
     @Test fun otherKeysAreLeftToTheDevice() {

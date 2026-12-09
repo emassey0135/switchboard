@@ -5,6 +5,10 @@ import android.content.Intent
 import android.os.IBinder
 import android.os.RemoteException
 import android.util.Log
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import dev.emassey0135.braillesense.braille.BrailleSettings
 import dev.emassey0135.braillesense.input.HanInputClient
 import dev.emassey0135.braillesense.output.HanOutputClient
 
@@ -49,6 +53,11 @@ internal abstract class BrailleSenseDisplay : Service() {
     private var taken = false
     /** Cells that came while the screen reader didn't read the app in front, to show once it does. */
     private var waiting: ByteArray? = null
+    /** The screen reader's line as it last sent it, to put back with Space-R. */
+    private var last: ByteArray? = null
+    private val main = Handler(Looper.getMainLooper())
+    private lateinit var settings: BrailleSettings
+    private lateinit var guard: ReaderGuard
     /** Whether the cells are in terminal mode, which is on while the screen reader's cells are in front. */
     private var terminal = false
     /** When the last system key came, after which HIMS's system UI may send Space-R itself ([Keys.REDRAW_CHORD]). */
@@ -57,9 +66,14 @@ internal abstract class BrailleSenseDisplay : Service() {
     /** The display's binder, in the screen reader's API, which calls [hostConnected] with its host. */
     abstract fun display(): IBinder
 
+    /** The screen reader this display is for. */
+    abstract val reader: Reader
+
     override fun onCreate() {
         super.onCreate()
         systemUi = SystemUi(this).also { it.bind() }
+        settings = BrailleSettings(this)
+        guard = ReaderGuard(this).also { it.start() }
         terminalCells = TerminalCells(this).also { it.bind() }
         output = HanOutputClient(this, trace = BuildConfig.DEBUG, tag = TAG).also {
             it.measured = { host?.let { h -> safely("start") { h.start(NAME, it.width) } } }
@@ -70,6 +84,9 @@ internal abstract class BrailleSenseDisplay : Service() {
     override fun onBind(intent: Intent?): IBinder = display()
 
     override fun onDestroy() {
+        connected = null
+        guard.stop()
+        main.removeCallbacksAndMessages(null)
         input?.release()
         input = null
         output.disconnect()
@@ -82,6 +99,7 @@ internal abstract class BrailleSenseDisplay : Service() {
     /** The screen reader has connected to the display as its host. */
     fun hostConnected(h: Host) {
         host = h
+        connected = reader
         if (input == null) {
             input = HanInputClient(this) { code, value, data -> onKey(code, value, data) }.also { it.claim() }
         }
@@ -90,6 +108,7 @@ internal abstract class BrailleSenseDisplay : Service() {
 
     /** The screen reader's cells, one byte each, bit 0 for dot 1. */
     fun showCells(cells: ByteArray) {
+        synchronized(this) { last = cells.copyOf() }
         if (readerInFront()) {
             show(cells)
         } else {
@@ -109,6 +128,20 @@ internal abstract class BrailleSenseDisplay : Service() {
             terminal = true
         }
         output.cells(cells, -1)
+    }
+
+    /**
+     * Space-R: the screen reader's line back on the display. HIMS's system UI sends it itself straight after a system
+     * key that puts a message on the display, so then the line comes back once the message has had its time (the
+     * person's Message Display Time).
+     */
+    private fun redraw() {
+        val afterMessage = SystemClock.uptimeMillis() - systemKeyAt < SYSTEM_REDRAW_MS
+        val delay = if (afterMessage) settings.also { it.refresh() }.messageMillis else 0L
+        main.postDelayed({
+            val line = synchronized(this) { last } ?: return@postDelayed
+            if (readerInFront()) show(line)
+        }, delay)
     }
 
     /** A HIMS app (or one of its dialogs) is in front: its cells are shown as HIMS shows them. */
@@ -134,7 +167,7 @@ internal abstract class BrailleSenseDisplay : Service() {
         val h = host ?: return false
         // Routing: a cell touched with a front Cursor button held, counted from 1.
         if (code > 0) {
-            systemKeyAt = android.os.SystemClock.uptimeMillis()
+            systemKeyAt = SystemClock.uptimeMillis()
             return false
         }
         if (code == ROUTING) {
@@ -144,14 +177,13 @@ internal abstract class BrailleSenseDisplay : Service() {
             return true
         }
         if (code != CHORD) return false
-        val chord = Keys.chordOf(data) ?: return false
-        if (chord == Keys.REDRAW_CHORD && android.os.SystemClock.uptimeMillis() - systemKeyAt < REDRAW_MS) return false
-        val action = Keys.action(chord) ?: return false
+        val action = Keys.chordOf(data)?.let(Keys::action) ?: return false
         if (!readerInFront()) return notReading().let { false }
         readingAgain()
         when (action) {
             is KeyAction.Braille -> safely("brailleKeys") { h.brailleKeys(action.dots, action.space) }
             is KeyAction.Command -> safely(action.name) { h.command(action.name, action.argument) }
+            KeyAction.Redraw -> redraw()
         }
         return true
     }
@@ -164,13 +196,17 @@ internal abstract class BrailleSenseDisplay : Service() {
         }
     }
 
-    private companion object {
-        const val NAME = "BrailleSense"
+    companion object {
+        /** The screen reader using the display now, if any: for Switchboard's own screen, in the same process. */
+        @Volatile var connected: Reader? = null
+            private set
+
+        private const val NAME = "BrailleSense"
         /** Until the display has been measured, which happens when it is first taken. */
-        const val DEFAULT_CELLS = 40
-        const val CHORD = -1
-        const val ROUTING = -7
-        /** How soon after a system key HIMS's system UI sends its Space-R. */
-        const val REDRAW_MS = 1500L
+        private const val DEFAULT_CELLS = 40
+        private const val CHORD = -1
+        private const val ROUTING = -7
+        /** How soon after a system key HIMS's system UI sends its own Space-R. */
+        private const val SYSTEM_REDRAW_MS = 1500L
     }
 }
