@@ -43,6 +43,7 @@ internal abstract class BrailleSenseDisplay : Service() {
     @Volatile private var host: Host? = null
     private lateinit var systemUi: SystemUi
     private lateinit var output: HanOutputClient
+    private lateinit var terminalCells: TerminalCells
     private var input: HanInputClient? = null
     /** Whether the BrailleSense's output service has been taken, which only needs doing once. */
     private var taken = false
@@ -59,6 +60,7 @@ internal abstract class BrailleSenseDisplay : Service() {
     override fun onCreate() {
         super.onCreate()
         systemUi = SystemUi(this).also { it.bind() }
+        terminalCells = TerminalCells(this).also { it.bind() }
         output = HanOutputClient(this, trace = BuildConfig.DEBUG, tag = TAG).also {
             it.measured = { host?.let { h -> safely("start") { h.start(NAME, it.width) } } }
             it.connect()
@@ -71,6 +73,7 @@ internal abstract class BrailleSenseDisplay : Service() {
         input?.release()
         input = null
         output.disconnect()
+        terminalCells.unbind()
         systemUi.unbind()
         host = null
         super.onDestroy()
@@ -102,7 +105,7 @@ internal abstract class BrailleSenseDisplay : Service() {
             taken = true
         }
         if (!terminal) {
-            output.terminalCells(true)
+            terminalCells.set(true)
             terminal = true
         }
         output.cells(cells, -1)
@@ -111,7 +114,7 @@ internal abstract class BrailleSenseDisplay : Service() {
     /** A HIMS app (or one of its dialogs) is in front: its cells are shown as HIMS shows them. */
     @Synchronized private fun notReading() {
         if (!terminal) return
-        output.terminalCells(false)
+        terminalCells.set(false)
         terminal = false
     }
 

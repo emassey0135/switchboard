@@ -56,8 +56,8 @@ decompiled only as a reference (kept outside the repository, never published).
   Space chords; F1 is Home's keycode, F2 HIMS's menu (0x7400), F3/Space-F3 Tab/Shift-Tab, F4 Escape.
 - Systemui re-injects Space-R (0xBC00) after its status messages, so Switchboard sees it as a chord.
 - **Dots 7 and 8 need HIMS's terminal mode**: with Eight Dot Mode off the cell service drops them from every cell,
-  raw ones too, so Backtalk's cursor didn't show. `setTerminalScreenReaderCell(true)` (the SDK's
-  `HanOutputClient.terminalCells`) keeps them; HIMS's launcher turns it off in its onResume, and Switchboard turns it
+  raw ones too, so Backtalk's cursor didn't show. `setTerminalScreenReaderCell(true)` on HIMS's output service
+  (`TerminalCells`; kept out of the SDK, as it overrides the person's setting for the whole device) keeps them; HIMS's launcher turns it off in its onResume, and Switchboard turns it
   off when a HIMS app is in front.
 - **HIMS's system UI sends Space-R itself** (`statusDisplay`, `injectKey(48128, 0, 48128)`) right after a system key
   that shows a message, such as Space-G; it looks exactly like a press, so Switchboard ignores Space-R within 1.5 s of
