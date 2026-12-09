@@ -28,7 +28,27 @@ decompiled only as a reference (kept outside the repository, never published).
   keys alone aren't all system keys: F1 is (command 92), F3 arrives as a plain Tab and F4 as Escape, Space with F3 is
   the previous item. F1 with F4 is command 3, F2 with F3 command 5. The Mobile Screen Reader also handles some
   commands itself (`BrailleGestureProcessor`), which would do nothing with it off.
-- **Space with G changes the braille table** (system command 30). The user wants Backtalk or SandFly to get it, or
+- **Who acts on what** (2026-12-09, from HIMS's system UI, Mobile Screen Reader and input service): HIMS's system UI
+  (`SystemKeyManager`) acts on every system command; the Mobile Screen Reader on none (it only matches touch gestures,
+  negative codes, and sticky keys, 2037). So with it off, no system command goes dead: what goes dead is its own table of
+  ordinary chords in non-HIMS apps (Space-1/4 previous/next item, Space-2/5 word, Space-1-2-3/4-5-6 top/bottom, Enter
+  click, Space-E and F4 back, F3 and Space-F3 next/previous even in edit fields, Space-R re-read, Space-O options,
+  Backspace/Enter with letters for previous/next heading, control, list, edit field and so on, Enter-1-2-4-5 read all,
+  letters for first-letter navigation outside edit fields). That table is what Switchboard should give Backtalk or
+  SandFly. A system command reaches callbacks only as its number, never also as a chord; the 14 pass-to-app ones are
+  injected as a key if nothing takes the command. Systemui returns false for Space with a scroll key (2015-2018).
+- **HIMS's own apps get their keys as injected key events**, made only if no callback takes the chord, so Switchboard
+  must never take a chord while one is in front. The Mobile Screen Reader's list of native packages: names containing
+  com.jawon, com.selvashc/com.selvas, com.infraware, plus com.extra.han, com.personal.han, com.nattiq,
+  com.siloam.mobile., org.actlab.han, kr.nise.iryo, kr.ac.kaist.aailab (but com.infrawaretech.*,
+  com.selvashc.han.exchange and com.selvashc.defaultinstaller count as third-party). It also leaves keys alone while an
+  input method's window shows (except Tab).
+- **Before any callback**: key lock (Home with Center) drops keys; scroll keys alone are taken by the cell output
+  service while the display has more lines to scroll, and are remapped by the scroll-button options; typing mode splits
+  Space chords; F1 is Home's keycode, F2 HIMS's menu (0x7400), F3/Space-F3 Tab/Shift-Tab, F4 Escape.
+- Systemui re-injects Space-R (0xBC00) after its status messages, so Switchboard sees it as a chord.
+- **Space with G changes the braille grade** (system command 30, systemui `changeViewInputGrade`), whatever Switchboard
+  does. The user wants Backtalk or SandFly to get it, or
   their braille table kept in step with the BrailleSense's.
 
 ## Trying it out
