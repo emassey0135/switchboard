@@ -1,0 +1,11 @@
+# The Android Gradle plugin and test libraries, under the names the BrailleSense SDK's build file takes from
+# whichever catalog it is in (libs.plugins.android.library, libs.junit), as it is a module of this build.
+[versions]
+agp = "9.5.3"
+
+[libraries]
+junit = { group = "junit", name = "junit", version = "4.13.2" }
+
+[plugins]
+android-application = { id = "com.android.application", version.ref = "agp" }
+android-library = { id = "com.android.library", version.ref = "agp" }

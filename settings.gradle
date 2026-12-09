@@ -1,0 +1,21 @@
+pluginManagement {
+    repositories {
+        google()
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+
+dependencyResolutionManagement {
+    repositoriesMode = RepositoriesMode.FAIL_ON_PROJECT_REPOS
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
+
+rootProject.name = 'switchboard'
+
+// The BrailleSense SDK (github.com/emassey0135/braillesense-sdk), a git submodule: the BrailleSense's braille keys,
+// speech and cells, and Switchboard's own screens.
+include ':braillesense-sdk'

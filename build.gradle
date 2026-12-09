@@ -1,0 +1,60 @@
+plugins {
+    alias(libs.plugins.android.application)
+    // The BrailleSense SDK's, declared here so the module and the app share one version of the plugin.
+    alias(libs.plugins.android.library) apply false
+}
+
+// Release builds are signed with the key described in keystore.properties (not committed), when it exists:
+// storeFile, storePassword, keyAlias, keyPassword.
+def keystoreFile = rootProject.file('keystore.properties')
+def keystore = new Properties()
+if (keystoreFile.exists()) {
+    keystoreFile.withInputStream { keystore.load(it) }
+}
+
+android {
+    namespace = 'dev.emassey0135.switchboard'
+    compileSdk = 37
+
+    defaultConfig {
+        applicationId = 'dev.emassey0135.switchboard'
+        // Every BrailleSense 7 runs Android 15.
+        minSdk = 35
+        targetSdk = 35
+        versionCode = (findProperty('versionCode') ?: '1') as int
+        versionName = '0.1.0' + (findProperty('versionSuffix') ?: '')
+        ndk {
+            abiFilters 'arm64-v8a'
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    signingConfigs {
+        if (keystoreFile.exists()) {
+            release {
+                storeFile = rootProject.file(keystore['storeFile'])
+                storePassword = keystore['storePassword']
+                keyAlias = keystore['keyAlias']
+                keyPassword = keystore['keyPassword']
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled = false
+            if (keystoreFile.exists()) {
+                signingConfig = signingConfigs.release
+            }
+        }
+    }
+}
+
+dependencies {
+    implementation project(':braillesense-sdk')
+    testImplementation libs.junit
+}
