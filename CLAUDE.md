@@ -20,8 +20,16 @@ decompiled only as a reference (kept outside the repository, never published).
 - Injecting a chord from the shell reaches callbacks like a press: `service call han_brailleinput 1 i32 <chord> i32 0
   i32 0` (Space with dot 4 is 24576).
 
-Still to find: whether HIMS's apps work with the Mobile Screen Reader off; how system keys (F1-F4, the task list,
-global options) arrive, so that Switchboard never takes them.
+- **HIMS's apps don't need the Mobile Screen Reader**: with it off (taken out of enabled_accessibility_services over
+  adb), the launcher, file manager, Notepad and the task list all worked; Android apps (Settings) were silent. Its
+  process stays up but stops acting on chords.
+- **System keys**: `com.jawon.han.key.HanSystemKey` (framework.jar) has the table: 164 chords, each delivered to
+  callbacks as `onResponse(command, ...)` (command != -1) instead of as a chord, 14 of them also to the app. Function
+  keys alone aren't all system keys: F1 is (command 92), F3 arrives as a plain Tab and F4 as Escape, Space with F3 is
+  the previous item. F1 with F4 is command 3, F2 with F3 command 5. The Mobile Screen Reader also handles some
+  commands itself (`BrailleGestureProcessor`), which would do nothing with it off.
+- **Space with G changes the braille table** (system command 30). The user wants Backtalk or SandFly to get it, or
+  their braille table kept in step with the BrailleSense's.
 
 ## Trying it out
 
