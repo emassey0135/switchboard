@@ -10,7 +10,6 @@ internal class BacktalkDisplayService : BrailleSenseDisplay() {
         override fun onHostConnected(h: IBrailleDisplayHost) {
             hostConnected(object : Host {
                 override fun start(name: String, cellCount: Int) = h.start(name, cellCount)
-                override fun stop() = h.stop()
                 override fun brailleKeys(dots: Int, space: Boolean) = h.brailleKeys(dots, space)
                 override fun command(name: String, argument: Int) = h.command(name, argument)
             })

@@ -87,5 +87,6 @@ decompiled only as a reference (kept outside the repository, never published).
 - `BrailleSenseDisplay` (with `BacktalkDisplayService`, `SandFlyDisplayService`): keys, cells, terminal mode, Space-R.
 - `Reader`: which screen reader is on, switching with WRITE_SECURE_SETTINGS (`pm grant com.extra.han.switchboard
   android.permission.WRITE_SECURE_SETTINGS`); `ReaderGuard` and `BootReceiver` turn the Mobile Screen Reader back off.
-- `SwitchboardActivity`, on the SDK's screens; `ScriptProvider` and `assets/braillesense-step-aside.{js,lua}`.
+- `SwitchboardActivity`, on the SDK's screens; `Installer` (download, signer check, PackageInstaller session);
+  `ScriptProvider` and `assets/braillesense-step-aside.{js,lua}`; `BootReceiver` (the fallback after a start).
 - With Backtalk on and no step aside script, Backtalk spoke over HIMS's apps (double speech).

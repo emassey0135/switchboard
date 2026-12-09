@@ -18,8 +18,8 @@ internal sealed interface KeyAction {
  * The BrailleSense's keys as a braille display's, for Backtalk or SandFly: their own braille commands apply, as on any
  * other display, so the dots go through as they are, Backspace as dot 7 and Enter as dot 8. The right scroll keys pan,
  * and the left ones move by item, as the rocker keys beside many displays' cells do with TalkBack. A key that isn't one
- * of those (a function key, Control, Alt, the cursor keys) is left to the device,
- * which turns it into an Android key (F3 is Tab, F4 Escape).
+ * of those (a function key, Control, Alt, the cursor keys) is left to the device, which turns it into an Android key
+ * (F3 is Tab, F4 Escape).
  *
  * Space with G is the BrailleSense's own grade, which its system UI changes whatever happens here, and the BrailleSense
  * has three (contracted, uncontracted and computer braille) where these two have two; so their grade has a chord of
@@ -54,21 +54,7 @@ internal object Keys {
             Chords.SCROLL_LEFT_DOWN -> return KeyAction.Command("NAV_ITEM_NEXT")
         }
         if (chord and BRAILLE.inv() != 0) return null
-        return KeyAction.Braille(dots(chord), chord and Chords.SPACE != 0)
-    }
-
-    /** The dots of [chord] as a braille display gives them: bit 0 for dot 1 up to bit 7 for dot 8. */
-    fun dots(chord: Int): Int {
-        var dots = 0
-        if (chord and Chords.DOT1 != 0) dots = dots or 0x01
-        if (chord and Chords.DOT2 != 0) dots = dots or 0x02
-        if (chord and Chords.DOT3 != 0) dots = dots or 0x04
-        if (chord and Chords.DOT4 != 0) dots = dots or 0x08
-        if (chord and Chords.DOT5 != 0) dots = dots or 0x10
-        if (chord and Chords.DOT6 != 0) dots = dots or 0x20
-        if (chord and Chords.DOT7 != 0) dots = dots or 0x40
-        if (chord and Chords.DOT8 != 0) dots = dots or 0x80
-        return dots
+        return KeyAction.Braille(Chords.dots(chord, eight = true), chord and Chords.SPACE != 0)
     }
 
     /** The raw chord in a `han_brailleinput` press's text, `"keycode meta chord"`; null if it isn't one. */

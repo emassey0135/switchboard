@@ -14,7 +14,6 @@ import dev.emassey0135.braillesense.session.BrailleSenseSession
 import dev.emassey0135.braillesense.ui.Action
 import dev.emassey0135.braillesense.ui.BrailleSenseUi
 import dev.emassey0135.braillesense.ui.Item
-import java.security.MessageDigest
 
 /**
  * Switchboard's screen, drawn on the BrailleSense SDK: the screen readers that can read Android apps (Backtalk, SandFly
@@ -124,7 +123,7 @@ class SwitchboardActivity : Activity() {
             Reader.enabled(this) != reader -> blocked(reader)
             BrailleSenseDisplay.connected != reader -> ui.announce("${reader.label} is on, but it isn't using the " +
                 "BrailleSense's braille. In its actions, choose Ask again to use the BrailleSense's braille.")
-            Reader.scriptOffered(this, reader) != scriptHash(reader) -> offerScript(reader)
+            Reader.scriptOffered(this, reader) != reader.scriptHash(this) -> offerScript(reader)
             else -> ui.announce("${reader.label} is on")
         }
     }, CONNECT_WAIT_MS)
@@ -135,8 +134,7 @@ class SwitchboardActivity : Activity() {
      * The Mobile Screen Reader is put back meanwhile, so that something reads.
      */
     private fun blocked(reader: Reader) {
-        Reader.turnOnForNow(this, Reader.HIMS)
-        Reader.doneAsking(this)
+        Reader.turnOn(this, Reader.HIMS)
         ui.refresh()
         ui.announce("Android turned ${reader.label} off, so the Mobile Screen Reader is on. In ${reader.label}'s App " +
             "info, which opens now, choose Allow restricted settings from its options, then choose ${reader.label} " +
@@ -149,15 +147,9 @@ class SwitchboardActivity : Activity() {
 
     /** Opens the step aside script with the screen reader, which asks before installing it. */
     private fun offerScript(reader: Reader) {
-        back = Back.Script(reader, scriptHash(reader))
+        back = Back.Script(reader, reader.scriptHash(this))
         start(Intent(Intent.ACTION_VIEW).setDataAndType(ScriptProvider.uri(reader), reader.scriptType)
             .setPackage(reader.pkg).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK))
-    }
-
-    /** The step aside script's SHA-256, so that a changed one is offered again. */
-    private fun scriptHash(reader: Reader): String {
-        val bytes = assets.open(reader.script ?: return "").use { it.readBytes() }
-        return MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
     }
 
     private fun start(intent: Intent) {

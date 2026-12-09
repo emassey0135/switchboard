@@ -1,13 +1,15 @@
 package dev.emassey0135.switchboard
 
+import android.app.KeyguardManager
 import android.app.Service
 import android.content.Intent
-import android.os.IBinder
-import android.os.RemoteException
-import android.util.Log
 import android.os.Handler
+import android.os.IBinder
 import android.os.Looper
+import android.os.RemoteException
 import android.os.SystemClock
+import android.os.UserManager
+import android.util.Log
 import dev.emassey0135.braillesense.braille.BrailleSettings
 import dev.emassey0135.braillesense.input.HanInputClient
 import dev.emassey0135.braillesense.output.HanOutputClient
@@ -36,32 +38,12 @@ internal const val TAG = "Switchboard"
  * HIMS's launcher does too, so that they look as they always do.
  */
 internal abstract class BrailleSenseDisplay : Service() {
-    /** The screen reader's side of the display: the same four calls in either API. */
+    /** The screen reader's side of the display: the calls Switchboard makes, the same in either API. */
     interface Host {
         fun start(name: String, cellCount: Int)
-        fun stop()
         fun brailleKeys(dots: Int, space: Boolean)
         fun command(name: String, argument: Int)
     }
-
-    @Volatile private var host: Host? = null
-    private lateinit var systemUi: SystemUi
-    private lateinit var output: HanOutputClient
-    private lateinit var terminalCells: TerminalCells
-    private var input: HanInputClient? = null
-    /** Whether the BrailleSense's output service has been taken, which only needs doing once. */
-    private var taken = false
-    /** Cells that came while the screen reader didn't read the app in front, to show once it does. */
-    private var waiting: ByteArray? = null
-    /** The screen reader's line as it last sent it, to put back with Space-R. */
-    private var last: ByteArray? = null
-    private val main = Handler(Looper.getMainLooper())
-    private lateinit var settings: BrailleSettings
-    private lateinit var guard: ReaderGuard
-    /** Whether the cells are in terminal mode, which is on while the screen reader's cells are in front. */
-    private var terminal = false
-    /** When the last system key came, after which HIMS's system UI may send Space-R itself ([Keys.REDRAW_CHORD]). */
-    @Volatile private var systemKeyAt = 0L
 
     /** The display's binder, in the screen reader's API, which calls [hostConnected] with its host. */
     abstract fun display(): IBinder
@@ -69,13 +51,39 @@ internal abstract class BrailleSenseDisplay : Service() {
     /** The screen reader this display is for. */
     abstract val reader: Reader
 
+    @Volatile private var host: Host? = null
+    private var input: HanInputClient? = null
+    private lateinit var output: HanOutputClient
+    private lateinit var terminalCells: TerminalCells
+    private lateinit var systemUi: SystemUi
+    private lateinit var settings: BrailleSettings
+    private lateinit var guard: ReaderGuard
+    private val keyguard by lazy { getSystemService(KeyguardManager::class.java) }
+    private val main = Handler(Looper.getMainLooper())
+
+    // What is on the display, guarded by this.
+    /** The screen reader's line as it last sent it: to show once it reads what is in front again, and with Space-R. */
+    private var line: ByteArray? = null
+    /** Whether [line] came while a HIMS app was in front, and hasn't been shown. */
+    private var unshown = false
+    /** Whether the BrailleSense's output service has been taken, which only needs doing once. */
+    private var taken = false
+    /** Whether the cells are in terminal mode, which is on while the screen reader's cells are in front. */
+    private var terminal = false
+
+    /** When the last system key came, after which HIMS's system UI may send Space-R itself ([Keys.REDRAW_CHORD]). */
+    @Volatile private var systemKeyAt = 0L
+    /** Whether the screen reader read what was in front when last asked, to log only the changes. */
+    @Volatile private var wasReading: Boolean? = null
+
     override fun onCreate() {
         super.onCreate()
-        Log.d(TAG, "${reader.label}'s display starting; device unlocked: ${userUnlocked()}")
+        Log.d(TAG, "${reader.label}'s display starting; device unlocked: " +
+            getSystemService(UserManager::class.java).isUserUnlocked)
         systemUi = SystemUi(this).also { it.bind() }
+        terminalCells = TerminalCells(this).also { it.bind() }
         settings = BrailleSettings(this)
         guard = ReaderGuard(this)
-        terminalCells = TerminalCells(this).also { it.bind() }
         output = HanOutputClient(this, tag = TAG).also {
             it.measured = { host?.let { h -> safely("start") { h.start(NAME, it.width) } } }
             it.connect()
@@ -86,8 +94,6 @@ internal abstract class BrailleSenseDisplay : Service() {
         Log.d(TAG, "${reader.label} binding the display")
         return display()
     }
-
-    private fun userUnlocked() = getSystemService(android.os.UserManager::class.java).isUserUnlocked
 
     override fun onDestroy() {
         Log.d(TAG, "${reader.label}'s display stopping")
@@ -122,17 +128,21 @@ internal abstract class BrailleSenseDisplay : Service() {
 
     /** The screen reader's cells, one byte each, bit 0 for dot 1. */
     fun showCells(cells: ByteArray) {
-        synchronized(this) { last = cells.copyOf() }
+        val copy = cells.copyOf()
         if (readerInFront()) {
-            show(cells)
+            show(copy)
         } else {
-            synchronized(this) { waiting = cells.copyOf() }
+            synchronized(this) {
+                line = copy
+                unshown = true
+            }
             notReading()
         }
     }
 
     @Synchronized private fun show(cells: ByteArray) {
-        waiting = null
+        line = cells
+        unshown = false
         if (!taken) {
             output.claim()
             taken = true
@@ -142,6 +152,19 @@ internal abstract class BrailleSenseDisplay : Service() {
             terminal = true
         }
         output.cells(cells, -1)
+    }
+
+    /** The screen reader reads what is in front again: what it showed meanwhile goes on the display. */
+    private fun readingAgain() {
+        val waiting = synchronized(this) { line.takeIf { unshown } } ?: return
+        show(waiting)
+    }
+
+    /** A HIMS app (or one of its dialogs) is in front: its cells are shown as HIMS shows them. */
+    @Synchronized private fun notReading() {
+        if (!terminal) return
+        terminalCells.set(false)
+        terminal = false
     }
 
     /**
@@ -154,60 +177,46 @@ internal abstract class BrailleSenseDisplay : Service() {
         // HIMS's settings provider may not answer before the device is first unlocked: then the default time.
         val delay = if (afterMessage) settings.also { runCatching { it.refresh() } }.messageMillis else 0L
         main.postDelayed({
-            val line = synchronized(this) { last } ?: return@postDelayed
-            if (readerInFront()) show(line)
+            val shown = synchronized(this) { line } ?: return@postDelayed
+            if (readerInFront()) show(shown)
         }, delay)
     }
 
-    /** A HIMS app (or one of its dialogs) is in front: its cells are shown as HIMS shows them. */
-    @Synchronized private fun notReading() {
-        if (!terminal) return
-        terminalCells.set(false)
-        terminal = false
-    }
-
-    /** The screen reader reads the app in front again: what it showed meanwhile goes on the display. */
-    private fun readingAgain() {
-        synchronized(this) { waiting }?.let(::show)
-    }
-
     /**
-     * Whether the screen reader reads what is in front: the lock screen, or an Android app, not HIMS's own, with no HIMS
-     * dialog over it. The lock screen is a window over whatever activity was in front, often HIMS's launcher, so it is
-     * asked about first.
+     * Whether the screen reader reads what is in front: the lock screen, or an Android app, not HIMS's own (Switchboard
+     * included), with no HIMS dialog over it. The lock screen is a window over whatever activity was in front, often
+     * HIMS's launcher, so it is asked about first.
      */
     private fun readerInFront(): Boolean {
-        val reading = if (keyguard.isKeyguardLocked) true else {
+        val reading = keyguard.isKeyguardLocked || run {
             val top = systemUi.topPackage()
-            top != null && !Apps.isNative(top) && top != packageName && !systemUi.dialogShowing()
+            top != null && !Apps.isNative(top) && !systemUi.dialogShowing()
         }
-        if (reading != lastReading) {
-            lastReading = reading
+        if (reading != wasReading) {
+            wasReading = reading
             Log.d(TAG, if (reading) "${reader.label} reads what is in front" else "a HIMS app or dialog is in front")
         }
         return reading
     }
 
-    private val keyguard by lazy { getSystemService(android.app.KeyguardManager::class.java) }
-    @Volatile private var lastReading: Boolean? = null
-
     /** A key from `han_brailleinput`, on a binder thread that system_server waits on: whether it was taken. */
     private fun onKey(code: Int, value: Int, data: String?): Boolean {
         val h = host ?: return false
-        // Routing: a cell touched with a front Cursor button held, counted from 1.
+        // A system key, which HIMS's system UI acts on.
         if (code > 0) {
             systemKeyAt = SystemClock.uptimeMillis()
             return false
         }
-        if (code == ROUTING) {
-            if (!readerInFront()) return notReading().let { false }
-            readingAgain()
-            safely("route") { h.command("ROUTE", value - 1) }
-            return true
+        val action = when (code) {
+            // A cell touched with a front Cursor button held, counted from 1.
+            ROUTING -> KeyAction.Command("ROUTE", value - 1)
+            CHORD -> Keys.chordOf(data)?.let(Keys::action)
+            else -> null
+        } ?: return false
+        if (!readerInFront()) {
+            notReading()
+            return false
         }
-        if (code != CHORD) return false
-        val action = Keys.chordOf(data)?.let(Keys::action) ?: return false
-        if (!readerInFront()) return notReading().let { false }
         readingAgain()
         when (action) {
             is KeyAction.Braille -> safely("brailleKeys") { h.brailleKeys(action.dots, action.space) }
