@@ -16,7 +16,15 @@ decompiled only as a reference (kept outside the repository, never published).
   keep what is in front cached.
 - **HIMS's Mobile Screen Reader (com.selvashc.screenreader, `BrailleKeyManager`) has its own callback**, so it acts on
   every chord whatever another callback answers. While Backtalk or SandFly has the keys, it must be off.
-- **What is in front**: usage stats (`appops set dev.emassey0135.switchboard GET_USAGE_STATS allow` over adb) give it.
+- **What is in front, and HIMS's dialogs**: HIMS's system UI service (`com.selvashc.systemui/.HanSystemUIService`,
+  `com.jawon.han.systemui.IHanSystemUI`, exported with no permission and no caller check) answers both, as the Mobile
+  Screen Reader asks it: transaction 1 `isShowingSystemDialog` (true in the task list), 9 `getTopActivityPackageName`.
+  Both together took about 4 ms. Global options is a screen of HIMS's launcher, so the launcher is in front then. Usage
+  stats also work (`appops set ... GET_USAGE_STATS allow`) but take 31 ms and miss HIMS's dialogs.
+- **Injected chords skip system key matching**: `injectKey` from the shell delivers F1+F4 as a plain chord, so system
+  keys can only be tried by pressing them.
+- **Space-O in an Android app is the Mobile Screen Reader's "show all options"**, which opens global options; with
+  Backtalk or SandFly it goes to them, and global options stays on F3 with O.
 - Injecting a chord from the shell reaches callbacks like a press: `service call han_brailleinput 1 i32 <chord> i32 0
   i32 0` (Space with dot 4 is 24576).
 

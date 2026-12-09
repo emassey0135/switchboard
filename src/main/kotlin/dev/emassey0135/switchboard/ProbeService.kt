@@ -6,8 +6,11 @@ import android.app.NotificationManager
 import android.app.Service
 import android.app.usage.UsageEvents
 import android.app.usage.UsageStatsManager
+import android.content.ComponentName
 import android.content.Intent
+import android.content.ServiceConnection
 import android.content.pm.ServiceInfo
+import android.os.Parcel
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
@@ -27,6 +30,11 @@ class ProbeService : Service() {
     private val main = Handler(Looper.getMainLooper())
     @Volatile private var takeUntil = 0L
     private var input: HanInputClient? = null
+    @Volatile private var systemUi: IBinder? = null
+    private val systemUiConnection = object : ServiceConnection {
+        override fun onServiceConnected(name: ComponentName?, service: IBinder?) { systemUi = service }
+        override fun onServiceDisconnected(name: ComponentName?) { systemUi = null }
+    }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val mode = intent?.getStringExtra("mode") ?: "log"
@@ -38,6 +46,9 @@ class ProbeService : Service() {
         if (input == null) {
             input = HanInputClient(this) { code, value, data -> onChord(code, value, data) }.also { it.claim() }
             Log.i(TAG, "registered for the braille keys")
+            val bound = bindService(Intent().setClassName("com.selvashc.systemui", "com.selvashc.systemui.HanSystemUIService"),
+                systemUiConnection, BIND_AUTO_CREATE)
+            Log.i(TAG, "system UI bound: $bound")
         }
         takeUntil = if (mode == "take") SystemClock.uptimeMillis() + TAKE_MS else 0L
         Log.i(TAG, "mode $mode")
@@ -46,8 +57,33 @@ class ProbeService : Service() {
 
     private fun onChord(code: Int, value: Int, data: String?): Boolean {
         val take = SystemClock.uptimeMillis() < takeUntil
-        Log.i(TAG, "chord code=$code value=0x${Integer.toHexString(value)} data=$data front=${front()} taken=$take")
+        val started = SystemClock.elapsedRealtimeNanos()
+        val dialog = systemUiCall(1) { it.readInt() != 0 }
+        val tasks = systemUiCall(7) { it.readInt() != 0 }
+        val top = systemUiCall(9) { it.readString() }
+        val micros = (SystemClock.elapsedRealtimeNanos() - started) / 1000
+        Log.i(TAG, "chord code=$code value=0x${Integer.toHexString(value)} data=$data top=$top dialog=$dialog tasks=$tasks " +
+            "(${micros}us) taken=$take")
         return take
+    }
+
+    /** One call to HIMS's system UI (`com.jawon.han.systemui.IHanSystemUI`) by its transaction number. */
+    private fun <T> systemUiCall(code: Int, read: (Parcel) -> T): T? {
+        val binder = systemUi ?: return null
+        val data = Parcel.obtain()
+        val reply = Parcel.obtain()
+        return try {
+            data.writeInterfaceToken("com.jawon.han.systemui.IHanSystemUI")
+            binder.transact(code, data, reply, 0)
+            reply.readException()
+            read(reply)
+        } catch (e: Exception) {
+            Log.w(TAG, "system UI call $code failed", e)
+            null
+        } finally {
+            data.recycle()
+            reply.recycle()
+        }
     }
 
     /** The app last moved to the front, from usage stats; "unknown" without the permission. */
@@ -67,6 +103,7 @@ class ProbeService : Service() {
     override fun onDestroy() {
         input?.release()
         input = null
+        runCatching { unbindService(systemUiConnection) }
         Log.i(TAG, "stopped")
         super.onDestroy()
     }

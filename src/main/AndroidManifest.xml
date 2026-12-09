@@ -6,7 +6,38 @@
     <!-- Which app is in front, from usage stats; granted over adb (appops set ... GET_USAGE_STATS allow). -->
     <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" tools:ignore="ProtectedPermissions" />
 
+    <!-- Let Switchboard ask to be Backtalk's or SandFly's braille display; each uses it once the user allows it. -->
+    <uses-permission android:name="fyi.quin.backtalk.permission.BRAILLE_DISPLAY" />
+    <uses-permission android:name="io.github.aaron_gh.sandfly.permission.BRAILLE_DISPLAY" />
+
+    <queries>
+        <!-- HIMS's system UI, which knows the app in front and its own dialogs. -->
+        <package android:name="com.selvashc.systemui" />
+        <package android:name="fyi.quin.backtalk" />
+        <package android:name="io.github.aaron_gh.sandfly" />
+    </queries>
+
     <application android:label="Switchboard">
+        <!-- The BrailleSense's keys and cells as a braille display for Backtalk; only Backtalk can bind it. -->
+        <service
+            android:name=".BacktalkDisplayService"
+            android:exported="true"
+            android:permission="fyi.quin.backtalk.permission.BIND_BRAILLE_DISPLAY">
+            <intent-filter>
+                <action android:name="fyi.quin.backtalk.action.BRAILLE_DISPLAY" />
+            </intent-filter>
+        </service>
+
+        <!-- The same for SandFly, through its own names; only SandFly can bind it. -->
+        <service
+            android:name=".SandFlyDisplayService"
+            android:exported="true"
+            android:permission="io.github.aaron_gh.sandfly.permission.BIND_BRAILLE_DISPLAY">
+            <intent-filter>
+                <action android:name="io.github.aaron_gh.sandfly.action.BRAILLE_DISPLAY" />
+            </intent-filter>
+        </service>
+
         <!-- For trying the device out: started over adb only (DUMP is the shell's), and to go once Switchboard works. -->
         <service
             android:name=".ProbeService"
