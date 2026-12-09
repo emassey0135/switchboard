@@ -12,24 +12,40 @@ import android.util.Log
  * HIMS's system UI (`com.selvashc.systemui.HanSystemUIService`, interface `com.jawon.han.systemui.IHanSystemUI`),
  * which knows the app in front and whether one of its own dialogs (the task list, a status message) is over it, as
  * the Mobile Screen Reader asks it. Reached by transaction number alone, as only these two are needed.
+ *
+ * The service can't run before the device is first unlocked after it starts, while Switchboard can, so it is bound
+ * again whenever it is wanted and isn't there, until it is.
  */
 internal class SystemUi(private val context: Context) {
     @Volatile private var binder: IBinder? = null
     private var bound = false
+    private var triedAt = 0L
 
     private val connection = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName?, service: IBinder?) { binder = service }
         override fun onServiceDisconnected(name: ComponentName?) { binder = null }
     }
 
-    fun bind() {
+    @Synchronized fun bind() {
         if (bound) return
-        bound = context.bindService(Intent().setClassName(PACKAGE, "$PACKAGE.HanSystemUIService"), connection,
-            Context.BIND_AUTO_CREATE)
-        if (!bound) Log.e(TAG, "couldn't bind HIMS's system UI")
+        triedAt = android.os.SystemClock.uptimeMillis()
+        bound = try {
+            context.bindService(Intent().setClassName(PACKAGE, "$PACKAGE.HanSystemUIService"), connection,
+                Context.BIND_AUTO_CREATE)
+        } catch (e: SecurityException) {
+            false
+        }
+        if (bound) Log.i(TAG, "bound HIMS's system UI") else Log.w(TAG, "couldn't bind HIMS's system UI yet")
     }
 
-    fun unbind() {
+    /** Binds again if the last try failed (before the device was unlocked), at most every [RETRY_MS]. */
+    private fun ensureBound() {
+        if (bound || android.os.SystemClock.uptimeMillis() - triedAt < RETRY_MS) return
+        bind()
+    }
+
+    @Synchronized fun unbind() {
+        triedAt = Long.MAX_VALUE / 2 // not again
         if (!bound) return
         bound = false
         binder = null
@@ -43,6 +59,7 @@ internal class SystemUi(private val context: Context) {
     fun dialogShowing(): Boolean = call(SYSTEM_DIALOG) { it.readInt() != 0 } ?: true
 
     private fun <T> call(code: Int, read: (Parcel) -> T): T? {
+        ensureBound()
         val b = binder ?: return null
         val data = Parcel.obtain()
         val reply = Parcel.obtain()
@@ -65,5 +82,6 @@ internal class SystemUi(private val context: Context) {
         const val DESCRIPTOR = "com.jawon.han.systemui.IHanSystemUI"
         const val SYSTEM_DIALOG = 1 // isShowingSystemDialog
         const val TOP_PACKAGE = 9 // getTopActivityPackageName
+        const val RETRY_MS = 2_000L
     }
 }
