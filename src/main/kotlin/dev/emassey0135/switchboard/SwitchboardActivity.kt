@@ -50,7 +50,10 @@ class SwitchboardActivity : Activity() {
     /** Makes [reader] the screen reader for Android apps. */
     private fun choose(reader: Reader) {
         when {
-            reader == Reader.enabled(this) -> return ui.announce("${reader.label} is on already")
+            reader == Reader.enabled(this) -> {
+                Reader.remember(this, reader)
+                return ui.announce("${reader.label} is on already")
+            }
             !reader.installed(this) -> return ui.announce("${reader.label} isn't installed")
             !Reader.canSwitch(this) -> return ui.announce(
                 "Switchboard needs a permission given from a computer before it can change the screen reader")

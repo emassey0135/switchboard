@@ -76,8 +76,13 @@ internal enum class Reader(
          * without the permission.
          */
         fun switchTo(context: Context, reader: Reader) {
-            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(CHOSEN, reader.id).apply()
+            remember(context, reader)
             write(context, reader)
+        }
+
+        /** Remembers [reader] as the person's choice, which [keepChosen] then keeps. */
+        fun remember(context: Context, reader: Reader) {
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(CHOSEN, reader.id).apply()
         }
 
         /**
