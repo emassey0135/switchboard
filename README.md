@@ -7,8 +7,9 @@ which screen reader reads Android apps: [Backtalk](https://github.com/trypsynth/
 
 Switchboard is an independent project. It isn't made, supported or endorsed by HIMS or Selvas Healthcare.
 
-**It isn't released yet:** it works on the BrailleSense it has been tried on, but there are no builds to download yet,
-and setting it up needs a computer.
+**It's early:** it works on the BrailleSense it has been tried on. There is no numbered release yet, but each change is
+built as the [dev pre-release](https://github.com/emassey0135/switchboard/releases/tag/dev), and setting it up needs a
+computer.
 
 ## What it does
 
@@ -26,6 +27,26 @@ and setting it up needs a computer.
   to answer), turns it on, and offers its step aside script. The BrailleSense turns its Mobile Screen Reader back on as
   it starts; Switchboard turns it off again once Backtalk or SandFly is ready, including on the lock screen. If one
   never connects after a restart, the Mobile Screen Reader is left on by itself.
+
+## The QWERTY keyboard
+
+The BrailleSense handles its QWERTY keyboard itself, before any screen reader gets the keys, and keeps some of them:
+the F keys, the Windows key (letting go of it goes to the BrailleSense's home screen, even after Windows with
+another key), Alt with Tab, and Ctrl or Alt with a letter, which it turns into the braille keyboard's Enter or
+Backspace with that letter. Switchboard can't change this. Every other key reaches the screen reader, so with SandFly
+the keyboard works well with these settings, in SandFly settings > Keyboard shortcuts:
+
+- **Choose a keymap**: VoiceOver keymap.
+- **Choose SandFly key**: Insert, next to Delete at the right end of the top row. The VoiceOver keymap's usual Ctrl with Alt
+  doesn't work.
+- **Arrow key navigation**: on. Up with Right Arrow or Left Arrow then selects the next or previous reading control,
+  and Up or Down Arrow adjusts it, without the Windows key that the VoiceOver keymap uses.
+
+Shortcuts of Insert with letters, Space, Backspace and arrows work, with Shift or Ctrl too, but not Insert with Ctrl
+or Alt and a letter. Backtalk's keyboard commands use Alt or Search (the Windows key) with other keys, so few of them
+work; typing works as usual.
+
+Fn with Delete puts the BrailleSense to sleep, as its power button does.
 
 ## Setting up
 
