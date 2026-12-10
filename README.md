@@ -8,8 +8,8 @@ which screen reader reads Android apps: [Backtalk](https://github.com/trypsynth/
 Switchboard is an independent project. It isn't made, supported or endorsed by HIMS or Selvas Healthcare.
 
 **It's early:** it works on the BrailleSense it has been tried on. There is no numbered release yet, but each change is
-built as the [dev pre-release](https://github.com/emassey0135/switchboard/releases/tag/dev), and setting it up needs a
-computer.
+built as the [dev pre-release](https://github.com/emassey0135/switchboard/releases/tag/dev). You set it up once, from a
+Mac, Windows or Linux computer, with Switchboard Setup.
 
 ## What it does
 
@@ -37,8 +37,8 @@ Backspace with that letter. Switchboard can't change this. Every other key reach
 the keyboard works well with these settings, in SandFly settings > Keyboard shortcuts:
 
 - **Choose a keymap**: VoiceOver keymap.
-- **Choose SandFly key**: Insert, next to Delete at the right end of the top row. The VoiceOver keymap's usual Ctrl with Alt
-  doesn't work.
+- **Choose SandFly key**: Insert, next to Delete at the right end of the top row. The VoiceOver keymap's usual Ctrl
+  with Alt doesn't work.
 - **Arrow key navigation**: on. Up with Right Arrow or Left Arrow then selects the next or previous reading control,
   and Up or Down Arrow adjusts it, without the Windows key that the VoiceOver keymap uses.
 
@@ -50,27 +50,64 @@ Fn with Delete puts the BrailleSense to sleep, as its power button does.
 
 ## Setting up
 
-Until there is an installer, a computer with adb does this once, after installing Switchboard:
+You need the BrailleSense 7, a Mac, Windows or Linux computer connected to the internet, and a USB cable that carries
+data. Download Switchboard Setup for your computer, from the development build for now:
 
-```sh
-adb shell pm grant com.extra.han.switchboard android.permission.WRITE_SECURE_SETTINGS
-adb shell appops set com.extra.han.switchboard REQUEST_INSTALL_PACKAGES allow
-```
+- [Mac](https://github.com/emassey0135/switchboard/releases/download/dev/switchboard-setup-macos.dmg) (Apple silicon
+  and Intel)
+- [Windows (x86_64)](https://github.com/emassey0135/switchboard/releases/download/dev/switchboard-setup-windows-x64.exe)
+  (most PCs), or
+  [Windows on ARM64](https://github.com/emassey0135/switchboard/releases/download/dev/switchboard-setup-windows-arm64.exe)
+- [Linux (x86_64)](https://github.com/emassey0135/switchboard/releases/download/dev/switchboard-setup-linux-x86_64)
+  (most PCs), or
+  [Linux on ARM64](https://github.com/emassey0135/switchboard/releases/download/dev/switchboard-setup-linux-aarch64)
 
-The first lets it change which screen reader is on, the second lets it install Backtalk or SandFly (Android otherwise
-asks you to allow it in Settings). Android 13 and later also keep an app that wasn't installed from an app store from
-being a screen reader until you allow it: if Switchboard says Android turned the screen reader off, choose Allow
-restricted settings in its App info, which Switchboard opens.
+Switchboard Setup isn't signed yet, so your computer may warn you the first time you open it. On a Mac, copy it to
+Applications, and if macOS says it can't check it, choose Open Anyway beside it in System Settings, Privacy and
+Security. On Windows, choose More info, then Run anyway; it needs Microsoft's WebView2, which Windows 11 has. On Linux,
+let it run with `chmod +x switchboard-setup-linux-*`; it needs WebKitGTK 4.1 (`webkit2gtk-4.1` on Arch Linux,
+`libwebkit2gtk-4.1-0` on Debian and Ubuntu, `webkit2gtk4.1` on Fedora), and on ARM, your distribution's adb. It is made
+to be used with a screen reader, and says setup's progress as it goes.
 
-To go back to the BrailleSense as it came, choose Mobile Screen Reader in Switchboard.
+1. **Turn on USB debugging on the BrailleSense,** once: in Settings, choose Android System Settings, at the bottom.
+   Open About tablet, and press Enter on Build number seven times. Then, under System, open Developer options, and turn
+   on USB debugging. The Mobile Screen Reader reads all of these.
+2. **Connect the BrailleSense** to the computer, and open Switchboard Setup. It finds the BrailleSense by itself. When
+   the BrailleSense asks whether to allow USB debugging from this computer, choose Allow. On Linux, if it says the
+   computer isn't allowed to use the BrailleSense yet, choose the button to allow it; on Windows, if it says Windows
+   needs a driver, choose the button to install it.
+3. **Choose the screen readers to install,** Backtalk, SandFly or both, and which reads Android apps: one of them, or
+   the Mobile Screen Reader. You can switch later in Switchboard, in the Programs menu.
+4. **Choose Set up Switchboard,** and keep the BrailleSense connected and unlocked until setup says it is complete.
+
+Switchboard Setup downloads Switchboard and the screen readers on the computer, so the BrailleSense needn't be online,
+and installs them; installed from a computer, they also don't need Android's "Allow restricted settings". It gives
+Switchboard the two permissions only a computer can give: changing which screen reader is on, and installing apps. Then
+Switchboard finishes on the BrailleSense, as when you choose a screen reader in it: Backtalk or SandFly asks whether
+Switchboard may be its braille display, which the Mobile Screen Reader reads (choose **Allow**), and then whether to
+install its step aside script (choose **Install**).
+
+**Updates:** Switchboard checks for a newer version each time you open it, and asks whether to install it. Backtalk and
+SandFly update themselves. Running Switchboard Setup again also updates Switchboard, and the screen readers you choose.
+
+**Removing Switchboard:** Switchboard Setup's Remove Switchboard turns the Mobile Screen Reader back on and removes
+Switchboard; Backtalk and SandFly stay installed. To keep Switchboard but go back to the BrailleSense's own screen
+reader, choose Mobile Screen Reader in Switchboard.
 
 ## Building
 
 Switchboard builds with Gradle and JDK 21: `./gradlew assembleDebug`. Its screens and its use of the BrailleSense's
 keys, speech and cells are drawn on the [BrailleSense SDK](https://github.com/emassey0135/braillesense-sdk), a git
 submodule: clone with `git clone --recurse-submodules`, or run `git submodule update --init` in a clone made without
-it. The SDK builds liblouis with the Android NDK. GitHub Actions builds each push, signs it with Switchboard's release
-key, and publishes it as the "dev" pre-release; each version tag is published as a release.
+it. The SDK builds liblouis with the Android NDK.
+
+Switchboard Setup, in `setup`, is a [Tauri](https://tauri.app) app: its window is in `setup/ui`, and the work is done in
+Rust, in `setup/src-tauri`. With Rust, and on Linux WebKitGTK 4.1's development package, install Tauri's command-line
+tool with `cargo install tauri-cli --version "^2"`, then run `cargo tauri dev` in `setup` to try it, or `cargo tauri
+build` to build it.
+
+GitHub Actions builds each push: Switchboard, signed with its release key, and Switchboard Setup for each system. It
+publishes them as the "dev" pre-release, and each version tag as a release.
 
 ## License
 

@@ -26,12 +26,17 @@ import dev.emassey0135.braillesense.ui.Item
  * Backtalk or SandFly can only be answered once it has Switchboard as its display: until then the keys reach it as plain
  * Android keys, and Enter presses whatever has the keyboard's focus, which needn't be what it reads. So its question
  * about using the display is answered with the Mobile Screen Reader on, and the switch is made on coming back.
+ *
+ * Switchboard Setup, on a computer, starts it with a screen reader to choose ([SetupRun]). Opened otherwise, it checks
+ * for a newer Switchboard, and offers to install it.
  */
 class SwitchboardActivity : Activity() {
     private val session by lazy { BrailleSenseSession(this, BuildConfig.VERSION_NAME) }
     private lateinit var ui: BrailleSenseUi
     private val main = Handler(Looper.getMainLooper())
     private var resumed = false
+    /** Switchboard Setup's run, while it is choosing a screen reader. */
+    private var run: SetupRun? = null
 
     /** What to do on coming back from another app's screen: a question, the installer. */
     private sealed interface Back {
@@ -53,6 +58,59 @@ class SwitchboardActivity : Activity() {
         ui.onEmpty = ::finish
         session.created()
         ui.list("Switchboard", items = ::rows)
+        if (!fromSetup(intent)) checkForUpdate()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        fromSetup(intent)
+    }
+
+    /** Chooses the screen reader Switchboard Setup started it with, if it did; returns whether it did. */
+    private fun fromSetup(intent: Intent): Boolean {
+        run = SetupRun.from(this, intent) ?: return false
+        val reader = Reader.withId(intent.getStringExtra(SetupRun.EXTRA_READER))
+        if (reader == null) stop("Switchboard doesn't know that screen reader.") else choose(reader)
+        return true
+    }
+
+    /** Offers a newer Switchboard, if there is one. */
+    private fun checkForUpdate() = Thread({
+        val release = Updates.newer(this) ?: return@Thread
+        main.post {
+            if (!isFinishing && run == null) ui.launch {
+                if (!ui.confirm("Switchboard ${release.versionName} is available. Install it now?", default = true)) {
+                    return@launch
+                }
+                if (!Installer.canInstall(this)) {
+                    ui.announce("Allow Switchboard to install apps, then open it again")
+                    return@launch start(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
+                }
+                Installer.finished = { problem -> main.post { Installer.finished = null; problem?.let(ui::announce) } }
+                Installer.install(this, Updates.download(release)) { text -> main.post { ui.announce(text) } }
+            }
+        }
+    }, "update check").start()
+
+    /** Says [text], and tells Switchboard Setup, if it is choosing. */
+    private fun say(text: String) {
+        ui.announce(text)
+        run?.said(text)
+    }
+
+    /** The screen reader is chosen and ready: says so, and tells Switchboard Setup it is done. */
+    private fun done(text: String) {
+        ui.announce(text)
+        run?.finished(text)
+        run = null
+    }
+
+    /** Choosing stopped short: says why, and tells Switchboard Setup. */
+    private fun stop(text: String) {
+        ui.announce(text)
+        run?.stopped(text)
+        run = null
     }
 
     private fun rows(): List<Item> {
@@ -74,25 +132,25 @@ class SwitchboardActivity : Activity() {
 
     /** Makes [reader] the screen reader for Android apps, doing whatever it still needs. */
     private fun choose(reader: Reader) = ui.launch {
-        if (!Reader.canSwitch(this)) return@launch ui.announce(
+        if (!Reader.canSwitch(this)) return@launch stop(
             "Switchboard needs a permission given from a computer before it can change the screen reader")
         if (reader.installed(this)) return@launch next(reader)
-        if (reader.url == null) return@launch ui.announce("${reader.label} isn't installed")
+        val download = reader.download() ?: return@launch stop("${reader.label} isn't installed")
         if (!Installer.canInstall(this)) {
-            ui.announce("Allow Switchboard to install apps, then choose ${reader.label} again")
+            stop("Allow Switchboard to install apps, then choose ${reader.label} again")
             return@launch start(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
         }
         if (!ui.confirm("${reader.label} isn't installed. Download and install it? It is about ${reader.size}.")) {
-            return@launch
+            return@launch stop("${reader.label} isn't installed")
         }
         Installer.finished = { problem -> main.post { installed(reader, problem) } }
-        Installer.install(this, reader) { text -> main.post { ui.announce(text) } }
+        Installer.install(this, download) { text -> main.post { say(text) } }
     }
 
     private fun installed(reader: Reader, problem: String?) {
         Installer.finished = null
-        if (problem != null) return ui.announce(problem)
-        ui.announce("${reader.label} is installed")
+        if (problem != null) return stop(problem)
+        say("${reader.label} is installed")
         ui.refresh()
         if (resumed) next(reader) else back = Back.Installed(reader)
     }
@@ -102,7 +160,7 @@ class SwitchboardActivity : Activity() {
         if (reader.usesSwitchboard && !Reader.hasConnected(this, reader)) return allow(reader)
         if (reader == Reader.enabled(this)) Reader.remember(this, reader) else Reader.switchTo(this, reader)
         ui.refresh()
-        if (reader.usesSwitchboard) whenConnected(reader) else ui.announce("${reader.label} is on")
+        if (reader.usesSwitchboard) whenConnected(reader) else done("${reader.label} is on")
     }
 
     /**
@@ -110,6 +168,7 @@ class SwitchboardActivity : Activity() {
      * Reader on to answer it, and turns it on on coming back.
      */
     private fun allow(reader: Reader, tries: Int = 1) {
+        if (tries == 1) run?.said("${reader.label} asks whether Switchboard may be its braille display: choose Allow.")
         Reader.turnOnForNow(this, Reader.HIMS)
         back = Back.Allowed(reader, SystemClock.uptimeMillis(), tries)
         start(reader.askToAllow())
@@ -121,10 +180,10 @@ class SwitchboardActivity : Activity() {
         ui.refresh()
         when {
             Reader.enabled(this) != reader -> blocked(reader)
-            BrailleSenseDisplay.connected != reader -> ui.announce("${reader.label} is on, but it isn't using the " +
+            BrailleSenseDisplay.connected != reader -> stop("${reader.label} is on, but it isn't using the " +
                 "BrailleSense's braille. In its actions, choose Ask again to use the BrailleSense's braille.")
             Reader.scriptOffered(this, reader) != reader.scriptHash(this) -> offerScript(reader)
-            else -> ui.announce("${reader.label} is on")
+            else -> done("${reader.label} is on")
         }
     }, CONNECT_WAIT_MS)
 
@@ -136,7 +195,7 @@ class SwitchboardActivity : Activity() {
     private fun blocked(reader: Reader) {
         Reader.turnOn(this, Reader.HIMS)
         ui.refresh()
-        ui.announce("Android turned ${reader.label} off, so the Mobile Screen Reader is on. In ${reader.label}'s App " +
+        stop("Android turned ${reader.label} off, so the Mobile Screen Reader is on. In ${reader.label}'s App " +
             "info, which opens now, choose Allow restricted settings from its options, then choose ${reader.label} " +
             "here again.")
         main.postDelayed({
@@ -147,6 +206,8 @@ class SwitchboardActivity : Activity() {
 
     /** Opens the step aside script with the screen reader, which asks before installing it. */
     private fun offerScript(reader: Reader) {
+        run?.said("${reader.label} asks whether to install its step aside script, which keeps it quiet in HIMS's " +
+            "apps: choose Install.")
         back = Back.Script(reader, reader.scriptHash(this))
         start(Intent(Intent.ACTION_VIEW).setDataAndType(ScriptProvider.uri(reader), reader.scriptType)
             .setPackage(reader.pkg).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -158,7 +219,7 @@ class SwitchboardActivity : Activity() {
         } catch (e: ActivityNotFoundException) {
             back = null
             Reader.doneAsking(this)
-            ui.announce("That isn't possible with this version")
+            stop("That isn't possible with this version")
         }
     }
 
@@ -183,7 +244,7 @@ class SwitchboardActivity : Activity() {
             }
             is Back.Script -> {
                 Reader.offeredScript(this, came.reader, came.hash)
-                ui.announce("${came.reader.label} is on")
+                done("${came.reader.label} is on")
             }
             is Back.Installed -> next(came.reader)
         }

@@ -4,7 +4,7 @@
     <!-- Turning the chosen screen reader on and the others off; granted once from a computer over adb
          (pm grant com.extra.han.switchboard android.permission.WRITE_SECURE_SETTINGS). -->
     <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" tools:ignore="ProtectedPermissions" />
-    <!-- Installing Backtalk or SandFly: downloaded, then handed to Android's installer, which asks. -->
+    <!-- Installing Backtalk or SandFly, and Switchboard's own updates: downloaded, then handed to Android's installer. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- HIMS turns its Mobile Screen Reader back on as the device starts. -->
@@ -63,6 +63,13 @@
         <receiver android:name=".BootReceiver" android:directBootAware="true" android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- Switchboard updated: the screen reader connects to the new copy. -->
+        <receiver android:name=".UpdatedReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
 

@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Switchboard Setup</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <main>
+    <h1>Switchboard Setup</h1>
+    <p>Sets up Switchboard on a BrailleSense 7, so that Backtalk or SandFly can read Android apps with the BrailleSense's
+      own braille keyboard and display. It installs Switchboard and the screen readers you choose, then Switchboard
+      finishes on the BrailleSense, and says what it is doing.</p>
+
+    <section aria-labelledby="connect-heading">
+      <h2 id="connect-heading">1. Connect the BrailleSense</h2>
+      <p>First, turn on USB debugging on the BrailleSense, once: in Settings, choose Android System Settings, at the
+        bottom. Open About tablet, and press Enter on Build number seven times. Then, under System, open Developer
+        options, and turn on USB debugging.</p>
+      <p>Connect the BrailleSense to this computer with a USB cable. It is found by itself. When the BrailleSense asks
+        whether to allow USB debugging from this computer, choose Allow.</p>
+      <p id="device-status" role="status">Getting Android's tools ready. The first time, they are downloaded.</p>
+      <div class="row">
+        <label for="device">BrailleSense</label>
+        <select id="device" disabled></select>
+      </div>
+      <button id="allow-usb" type="button" hidden>Let this computer use the BrailleSense over USB</button>
+      <button id="usb-driver" type="button" hidden>Install the USB driver for the BrailleSense</button>
+      <details>
+        <summary>Connect with wireless debugging instead</summary>
+        <p>On the BrailleSense, under Developer options, Wireless debugging: choose Pair device with pairing code, and
+          enter the address and code it shows. Then enter the address shown under Wireless debugging itself, and
+          connect.</p>
+        <div class="row">
+          <label for="pair-address">Pairing address and port</label>
+          <input id="pair-address" type="text" inputmode="url" autocomplete="off" placeholder="192.168.1.20:37099">
+        </div>
+        <div class="row">
+          <label for="pair-code">Pairing code</label>
+          <input id="pair-code" type="text" inputmode="numeric" autocomplete="off">
+        </div>
+        <button id="pair" type="button">Pair</button>
+        <div class="row">
+          <label for="connect-address">Address and port</label>
+          <input id="connect-address" type="text" inputmode="url" autocomplete="off" placeholder="192.168.1.20:41237">
+        </div>
+        <button id="connect" type="button">Connect</button>
+      </details>
+    </section>
+
+    <section aria-labelledby="choices-heading">
+      <h2 id="choices-heading">2. Choose what setup does</h2>
+      <fieldset>
+        <legend>Screen readers to install, or update if they are installed already</legend>
+        <div class="check">
+          <input id="install-backtalk" type="checkbox">
+          <label for="install-backtalk">Backtalk</label>
+        </div>
+        <div class="check">
+          <input id="install-sandfly" type="checkbox" checked>
+          <label for="install-sandfly">SandFly, a fork of Backtalk with scripts in Lua, and keyboard shortcuts that
+            work with the BrailleSense's QWERTY keyboard (a larger download)</label>
+        </div>
+      </fieldset>
+      <fieldset id="reader">
+        <legend>Screen reader for Android apps (you can switch later, in Switchboard)</legend>
+        <div class="check">
+          <input id="reader-backtalk" type="radio" name="reader" value="backtalk">
+          <label for="reader-backtalk">Backtalk</label>
+        </div>
+        <div class="check">
+          <input id="reader-sandfly" type="radio" name="reader" value="sandfly" checked>
+          <label for="reader-sandfly">SandFly</label>
+        </div>
+        <div class="check">
+          <input id="reader-hims" type="radio" name="reader" value="hims">
+          <label for="reader-hims">The BrailleSense's own Mobile Screen Reader</label>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>Files from this computer to use instead of downloading them (you don't need any)</legend>
+        <div class="file" data-option="switchboardApk" data-name="Switchboard APK" data-ext="apk"></div>
+        <div class="file" data-option="backtalkApk" data-name="Backtalk APK" data-ext="apk"></div>
+        <div class="file" data-option="sandflyApk" data-name="SandFly APK" data-ext="apk"></div>
+      </fieldset>
+    </section>
+
+    <section aria-labelledby="setup-heading">
+      <h2 id="setup-heading">3. Set up</h2>
+      <button id="set-up" type="button" disabled>Set up Switchboard</button>
+      <p>Keep the BrailleSense connected and unlocked until setup says it is complete. It says what to answer when the
+        BrailleSense asks something.</p>
+      <h3 id="progress-heading">Progress</h3>
+      <ol id="progress" aria-labelledby="progress-heading"></ol>
+    </section>
+
+    <section aria-labelledby="remove-heading">
+      <h2 id="remove-heading">Remove Switchboard</h2>
+      <p>Turns the Mobile Screen Reader back on, and removes Switchboard. Backtalk and SandFly stay installed.</p>
+      <button id="remove" type="button" disabled>Remove Switchboard</button>
+    </section>
+  </main>
+  <!-- Messages for screen readers to say, without moving the focus (see announce in app.js). -->
+  <div id="announcer" class="visually-hidden" aria-live="polite"></div>
+</body>
+</html>

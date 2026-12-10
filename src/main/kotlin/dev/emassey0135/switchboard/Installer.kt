@@ -13,10 +13,24 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
 
+/** An app Switchboard can download and install: Backtalk, SandFly, or a newer Switchboard. */
+internal data class Download(
+    val label: String,
+    val pkg: String,
+    val url: String,
+    /** The SHA-256 of the certificate its maker signs it with. */
+    val cert: String,
+    /** The oldest version code to install, and what to say if the download is older. */
+    val minVersion: Long,
+    val tooOld: String,
+    /** Its file's name, while it is downloaded. */
+    val file: String,
+)
+
 /**
- * Installs Backtalk or SandFly: downloaded from its maker, checked against the key its maker signs it with, and handed
- * to Android's installer, which asks the person. Without root that is the only way, and it needs Switchboard to be
- * allowed to install apps (Android's "Install unknown apps" for it, which a computer can also allow over adb).
+ * Installs an app: downloaded from its maker, checked against the key its maker signs it with, and handed to Android's
+ * installer, which asks the person. Without root that is the only way, and it needs Switchboard to be allowed to install
+ * apps (Android's "Install unknown apps" for it, which a computer can also allow over adb).
  */
 internal object Installer {
     /** Told how an install ended: null once installed, else what went wrong, to be said. */
@@ -24,21 +38,21 @@ internal object Installer {
 
     fun canInstall(context: Context): Boolean = context.packageManager.canRequestPackageInstalls()
 
-    /** Downloads, checks and installs [reader], off the main thread, saying how it goes; [finished] hears the end. */
-    fun install(context: Context, reader: Reader, say: (String) -> Unit) {
-        val app = context.applicationContext
+    /** Downloads, checks and installs [app], off the main thread, saying how it goes; [finished] hears the end. */
+    fun install(context: Context, app: Download, say: (String) -> Unit) {
+        val appContext = context.applicationContext
         Thread({
             val problem = try {
-                val apk = download(app, reader, say)
-                check(app, reader, apk)?.let { throw Problem(it) }
-                say("Installing ${reader.label}.")
-                commit(app, reader, apk)
+                val apk = download(appContext, app, say)
+                check(appContext, app, apk)?.let { throw Problem(it) }
+                say("Installing ${app.label}.")
+                commit(appContext, app, apk)
                 null
             } catch (p: Problem) {
                 p.message
             } catch (e: Exception) {
-                Log.e(TAG, "installing ${reader.label} failed", e)
-                "${reader.label} couldn't be installed."
+                Log.e(TAG, "installing ${app.label} failed", e)
+                "${app.label} couldn't be installed."
             }
             if (problem != null) finished?.invoke(problem)
         }, "install").start()
@@ -46,12 +60,11 @@ internal object Installer {
 
     private class Problem(message: String) : Exception(message)
 
-    private fun download(context: Context, reader: Reader, say: (String) -> Unit): File {
-        val url = reader.url ?: throw Problem("Switchboard can't install ${reader.label}.")
-        say("Downloading ${reader.label}.")
-        val file = File(context.cacheDir, "${reader.id}.apk")
+    private fun download(context: Context, app: Download, say: (String) -> Unit): File {
+        say("Downloading ${app.label}.")
+        val file = File(context.cacheDir, "${app.file}.apk")
         try {
-            val c = URL(url).openConnection() as HttpURLConnection
+            val c = URL(app.url).openConnection() as HttpURLConnection
             c.connectTimeout = 30_000
             c.readTimeout = 60_000
             if (c.responseCode != 200) throw Exception("HTTP ${c.responseCode}")
@@ -78,33 +91,35 @@ internal object Installer {
             }
             if (length >= 0 && got != length) throw Exception("got $got of $length bytes")
         } catch (e: Exception) {
-            Log.e(TAG, "downloading ${reader.label} failed", e)
-            throw Problem("${reader.label} couldn't be downloaded. Check that the BrailleSense is connected to the internet.")
+            Log.e(TAG, "downloading ${app.label} failed", e)
+            throw Problem("${app.label} couldn't be downloaded. Check that the BrailleSense is connected to the internet.")
         }
         return file
     }
 
-    /** Why [apk] isn't [reader]'s own, new enough for Switchboard; null if it is. */
-    private fun check(context: Context, reader: Reader, apk: File): String? {
+    /** Why [apk] isn't [app]'s own, new enough; null if it is. */
+    private fun check(context: Context, app: Download, apk: File): String? {
         val info = context.packageManager.getPackageArchiveInfo(apk.path, PackageManager.GET_SIGNING_CERTIFICATES)
-        if (info == null || info.packageName != reader.pkg || signer(info) != reader.cert) {
-            return "The ${reader.label} that was downloaded isn't ${reader.label}'s own, so it wasn't installed."
+        if (info == null || info.packageName != app.pkg || signer(info) != app.cert) {
+            return "The ${app.label} that was downloaded isn't ${app.label}'s own, so it wasn't installed."
         }
-        if (info.longVersionCode < reader.minVersion) {
-            return "This version of ${reader.label} can't use the BrailleSense's braille, so it wasn't installed."
-        }
+        if (info.longVersionCode < app.minVersion) return app.tooOld
         return null
     }
 
-    private fun signer(info: PackageInfo): String? {
+    /** The SHA-256 of the certificate [info] is signed with, as apksigner prints it; null if there isn't one. */
+    fun signer(info: PackageInfo): String? {
         val cert = info.signingInfo?.apkContentsSigners?.firstOrNull() ?: return null
         return MessageDigest.getInstance("SHA-256").digest(cert.toByteArray()).joinToString("") { "%02x".format(it) }
     }
 
-    private fun commit(context: Context, reader: Reader, apk: File) {
+    private fun commit(context: Context, app: Download, apk: File) {
         val installer = context.packageManager.packageInstaller
         val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
-        params.setAppPackageName(reader.pkg)
+        params.setAppPackageName(app.pkg)
+        // Android still asks unless Switchboard installed the copy being replaced; once it has, its updates go ahead
+        // after Switchboard's own question alone.
+        params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
         val id = installer.createSession(params)
         installer.openSession(id).use { session ->
             apk.inputStream().use { input ->

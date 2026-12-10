@@ -5,6 +5,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
 import android.content.pm.PackageManager
+import android.os.Handler
+import android.os.Looper
 import android.os.UserManager
 import android.provider.Settings
 import android.util.Log
@@ -47,6 +49,12 @@ internal enum class Reader(
     /** Whether Switchboard is its braille display: Backtalk and SandFly. */
     val usesSwitchboard: Boolean get() = this != HIMS
 
+    /** Where and how to download it; null for the Mobile Screen Reader, which comes with the BrailleSense. */
+    fun download(): Download? {
+        return Download(label, pkg, url ?: return null, cert ?: return null, minVersion,
+            "This version of $label can't use the BrailleSense's braille, so it wasn't installed.", id)
+    }
+
     /** Opens its question about whether Switchboard may be its braille display. */
     fun askToAllow(): Intent = Intent("$pkg.action.ASK_BRAILLE_DISPLAY").setPackage(pkg)
         .putExtra("$pkg.extra.PACKAGE", BuildConfig.APPLICATION_ID)
@@ -80,6 +88,7 @@ internal enum class Reader(
         private const val SCRIPT = "script_"
         private const val ASKING = "asking_since"
         private const val ASKING_MS = 5 * 60_000L
+        private const val OFF_ON_MS = 1_500L
 
         fun withId(id: String?): Reader? = entries.firstOrNull { it.id == id }
 
@@ -200,6 +209,25 @@ internal enum class Reader(
             if (enabled(context) == HIMS && enabledServices(context).none { packageOf(it) == chosen.pkg }) return
             Log.w(TAG, "${chosen.label} didn't connect after the device started: leaving the Mobile Screen Reader on")
             turnOn(context, HIMS)
+        }
+
+        /**
+         * After Switchboard is updated: the chosen screen reader lost Switchboard as its display when the old copy
+         * stopped, and if it hasn't connected to the new one, it is turned off and on again, which connects it as at
+         * the device's start. [done] is called once that is over, or straight away if nothing needed doing.
+         */
+        fun reconnect(context: Context, done: () -> Unit) {
+            val chosen = chosen(context)
+            if (chosen == null || !chosen.usesSwitchboard || BrailleSenseDisplay.connected == chosen ||
+                !canSwitch(context) || enabled(context) != chosen) return done()
+            Log.d(TAG, "${chosen.label} didn't connect after Switchboard was updated: turning it off and on again")
+            val readers = entries.map { it.pkg }
+            Settings.Secure.putString(context.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
+                enabledServices(context).filter { packageOf(it) !in readers }.joinToString(":"))
+            // Apart, so that Android sees it turned off before it is turned on again.
+            Handler(Looper.getMainLooper()).postDelayed({
+                try { turnOn(context, chosen) } finally { done() }
+            }, OFF_ON_MS)
         }
 
         /** Turns [reader] on and the others off, the choice left as it is. */

@@ -7,3 +7,5 @@ keystore.properties
 *.keystore
 *.log
 *~
+/setup/src-tauri/target/
+/setup/src-tauri/gen/
