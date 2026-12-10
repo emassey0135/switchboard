@@ -1,5 +1,6 @@
 package dev.emassey0135.switchboard
 
+import android.accessibilityservice.AccessibilityServiceInfo
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -10,6 +11,7 @@ import android.os.Looper
 import android.os.UserManager
 import android.provider.Settings
 import android.util.Log
+import android.view.accessibility.AccessibilityManager
 import java.security.MessageDigest
 
 /**
@@ -178,11 +180,11 @@ internal enum class Reader(
         fun keepChosen(context: Context) {
             val chosen = chosen(context) ?: return
             if (asking(context)) {
-                Log.d(TAG, "a question is being answered; not keeping ${chosen.label}")
+                Log.i(TAG, "a question is being answered; not keeping ${chosen.label}")
                 return
             }
             if (chosen.usesSwitchboard && BrailleSenseDisplay.connected != chosen) {
-                Log.d(TAG, "${chosen.label} isn't connected yet; leaving the screen readers as they are")
+                Log.i(TAG, "${chosen.label} isn't connected yet; leaving the screen readers as they are")
                 return
             }
             val services = enabledServices(context)
@@ -193,7 +195,7 @@ internal enum class Reader(
                 return
             }
             if (!chosen.installed(context)) return
-            Log.d(TAG, "putting ${chosen.label} back as the screen reader")
+            Log.i(TAG, "putting ${chosen.label} back as the screen reader")
             turnOn(context, chosen)
         }
 
@@ -204,7 +206,7 @@ internal enum class Reader(
          */
         fun fallBack(context: Context) {
             val chosen = chosen(context) ?: return
-            Log.d(TAG, "after the start: ${chosen.label} chosen, connected: ${BrailleSenseDisplay.connected?.label}")
+            Log.i(TAG, "after the start: ${chosen.label} chosen, connected: ${BrailleSenseDisplay.connected?.label}")
             if (!chosen.usesSwitchboard || BrailleSenseDisplay.connected == chosen || !canSwitch(context)) return
             if (enabled(context) == HIMS && enabledServices(context).none { packageOf(it) == chosen.pkg }) return
             Log.w(TAG, "${chosen.label} didn't connect after the device started: leaving the Mobile Screen Reader on")
@@ -220,15 +222,30 @@ internal enum class Reader(
             val chosen = chosen(context)
             if (chosen == null || !chosen.usesSwitchboard || BrailleSenseDisplay.connected == chosen ||
                 !canSwitch(context) || enabled(context) != chosen) return done()
-            Log.d(TAG, "${chosen.label} didn't connect after Switchboard was updated: turning it off and on again")
+            Log.i(TAG, "${chosen.label} didn't connect after Switchboard was updated: turning it off and on again")
+            restart(context, chosen, done)
+        }
+
+        /** Turns [reader] off, then on again, the others off; [done] is called once it is on. */
+        fun restart(context: Context, reader: Reader, done: () -> Unit) {
             val readers = entries.map { it.pkg }
             Settings.Secure.putString(context.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
                 enabledServices(context).filter { packageOf(it) !in readers }.joinToString(":"))
             // Apart, so that Android sees it turned off before it is turned on again.
             Handler(Looper.getMainLooper()).postDelayed({
-                try { turnOn(context, chosen) } finally { done() }
+                try { turnOn(context, reader) } finally { done() }
             }, OFF_ON_MS)
         }
+
+        /**
+         * Whether Android is running [reader]'s accessibility service, not only listing it as on: Android won't start an
+         * app it has marked as crashing again and again ("process is bad") until the person opens it, or the device
+         * restarts, and the setting alone doesn't show that.
+         */
+        fun running(context: Context, reader: Reader): Boolean =
+            context.getSystemService(AccessibilityManager::class.java)
+                .getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK)
+                .any { it.resolveInfo?.serviceInfo?.packageName == reader.pkg }
 
         /** Turns [reader] on and the others off, the choice left as it is. */
         fun turnOn(context: Context, reader: Reader) {

@@ -26,6 +26,9 @@ const SWITCHBOARD_URLS: [&str; 2] = [
 const SWITCHBOARD_ACTIVITY: &str = "com.extra.han.switchboard/dev.emassey0135.switchboard.SwitchboardActivity";
 /// The Mobile Screen Reader's accessibility service (Reader in Switchboard).
 const MOBILE_SCREEN_READER_SERVICE: &str = "com.selvashc.screenreader/com.selvashc.screenreader.ScreenReaderService";
+/// A screen of the Mobile Screen Reader's own, which closes by itself (as in Switchboard).
+const MOBILE_SCREEN_READER_SCREEN: &str =
+    "com.selvashc.screenreader/com.google.android.accessibility.talkback.NotificationActivity";
 /// Where Switchboard Setup's code for a run goes, which Switchboard checks (SetupRun in Switchboard).
 const RUN_SETTING: &str = "switchboard_setup_run";
 const LOG_TAG: &str = "SwitchboardSetup";
@@ -382,8 +385,10 @@ fn is_reader(service: &str) -> bool {
 }
 
 /// Turns the Mobile Screen Reader on in place of Backtalk or SandFly, as Switchboard would, the other accessibility
-/// services left as they are.
+/// services left as they are. One of its own screens is opened first, which closes by itself: Android doesn't start an
+/// app it has marked as crashing again and again until it is opened, and the setting alone wouldn't start it then.
 fn use_mobile_screen_reader(adb: &Adb, serial: &str, services: &[String]) {
+    adb.shell(serial, &format!("am start -n {MOBILE_SCREEN_READER_SCREEN}"));
     let mut kept: Vec<&str> = services.iter().map(String::as_str).filter(|s| !is_reader(s)).collect();
     kept.push(MOBILE_SCREEN_READER_SERVICE);
     adb.on(
@@ -477,8 +482,12 @@ mod tests {
 
     #[test]
     fn readers() {
-        assert!(is_reader("io.github.aaron_gh.sandfly/com.google.android.marvin.talkback.TalkBackService"));
-        assert!(is_reader("com.selvashc.screenreader/com.selvashc.screenreader.ScreenReaderService"));
+        assert!(is_reader(
+            "io.github.aaron_gh.sandfly/com.google.android.marvin.talkback.TalkBackService"
+        ));
+        assert!(is_reader(
+            "com.selvashc.screenreader/com.selvashc.screenreader.ScreenReaderService"
+        ));
         assert!(!is_reader("com.example.other/.Service"));
         assert!(!is_reader("fyi.quin.backtalkextra/.Service"));
     }

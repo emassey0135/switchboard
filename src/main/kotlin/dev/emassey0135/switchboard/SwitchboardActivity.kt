@@ -9,6 +9,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.provider.Settings
+import android.util.Log
 import android.view.KeyEvent
 import dev.emassey0135.braillesense.session.BrailleSenseSession
 import dev.emassey0135.braillesense.ui.Action
@@ -160,7 +161,7 @@ class SwitchboardActivity : Activity() {
         if (reader.usesSwitchboard && !Reader.hasConnected(this, reader)) return allow(reader)
         if (reader == Reader.enabled(this)) Reader.remember(this, reader) else Reader.switchTo(this, reader)
         ui.refresh()
-        if (reader.usesSwitchboard) whenConnected(reader) else done("${reader.label} is on")
+        if (reader.usesSwitchboard) whenConnected(reader) else whenMobileScreenReaderRuns { done("${reader.label} is on") }
     }
 
     /**
@@ -170,8 +171,53 @@ class SwitchboardActivity : Activity() {
     private fun allow(reader: Reader, tries: Int = 1) {
         if (tries == 1) run?.said("${reader.label} asks whether Switchboard may be its braille display: choose Allow.")
         Reader.turnOnForNow(this, Reader.HIMS)
-        back = Back.Allowed(reader, SystemClock.uptimeMillis(), tries)
-        start(reader.askToAllow())
+        whenMobileScreenReaderRuns {
+            back = Back.Allowed(reader, SystemClock.uptimeMillis(), tries)
+            start(reader.askToAllow())
+        }
+    }
+
+    /**
+     * Calls [then] once Android runs the Mobile Screen Reader, just turned on. Android doesn't start an app it has marked
+     * as crashing again and again until the person opens it: if the Mobile Screen Reader isn't running after a while,
+     * one of its own screens is opened, which clears that as the person opening it would, and it is turned off and on
+     * again. If it still doesn't run, Switchboard says so, as nothing would read Android apps.
+     */
+    private fun whenMobileScreenReaderRuns(then: () -> Unit) {
+        waitFor({ Reader.running(this, Reader.HIMS) }, MOBILE_SCREEN_READER_WAIT_MS) { runs ->
+            if (runs) return@waitFor then()
+            Log.w(TAG, "Android didn't start the Mobile Screen Reader; opening it, and turning it on again")
+            say("The Mobile Screen Reader didn't start, so Switchboard starts it again")
+            try {
+                startActivity(Intent().setClassName(Reader.HIMS.pkg, MOBILE_SCREEN_READER_SCREEN)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            } catch (e: Exception) {
+                Log.w(TAG, "the Mobile Screen Reader's screen didn't open", e)
+            }
+            Reader.restart(this, Reader.HIMS) {
+                waitFor({ Reader.running(this, Reader.HIMS) }, MOBILE_SCREEN_READER_WAIT_MS) { runsNow ->
+                    if (runsNow) return@waitFor then()
+                    Reader.doneAsking(this)
+                    stop("The Mobile Screen Reader didn't start. Restart the BrailleSense, then open Switchboard again.")
+                }
+            }
+        }
+    }
+
+    /** Calls [result] with true as soon as [test] passes, or with false once [ms] have passed without it. */
+    private fun waitFor(test: () -> Boolean, ms: Long, result: (Boolean) -> Unit) {
+        val until = SystemClock.uptimeMillis() + ms
+        val check = object : Runnable {
+            override fun run() {
+                if (isFinishing) return
+                when {
+                    test() -> result(true)
+                    SystemClock.uptimeMillis() >= until -> result(false)
+                    else -> main.postDelayed(this, POLL_MS)
+                }
+            }
+        }
+        check.run()
     }
 
     /** Once [reader] has had time to connect: its script if that is new to it, or what went wrong. */
@@ -198,10 +244,12 @@ class SwitchboardActivity : Activity() {
         stop("Android turned ${reader.label} off, so the Mobile Screen Reader is on. In ${reader.label}'s App " +
             "info, which opens now, choose Allow restricted settings from its options, then choose ${reader.label} " +
             "here again.")
-        main.postDelayed({
-            if (!isFinishing) start(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${reader.pkg}"))
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        }, BLOCKED_SAY_MS)
+        whenMobileScreenReaderRuns {
+            main.postDelayed({
+                if (!isFinishing) start(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.parse("package:${reader.pkg}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            }, BLOCKED_SAY_MS)
+        }
     }
 
     /** Opens the step aside script with the screen reader, which asks before installing it. */
@@ -277,5 +325,13 @@ class SwitchboardActivity : Activity() {
         const val TOO_SOON_MS = 2_000L
         /** Time to hear why App info opens before it does. */
         const val BLOCKED_SAY_MS = 6_000L
+        /** How long Android has to start the Mobile Screen Reader once it is turned on; it takes about a second. */
+        const val MOBILE_SCREEN_READER_WAIT_MS = 5_000L
+        const val POLL_MS = 250L
+        /**
+         * A screen of the Mobile Screen Reader's own (TalkBack's, which it is made from), which closes by itself when
+         * opened without a notification to show.
+         */
+        const val MOBILE_SCREEN_READER_SCREEN = "com.google.android.accessibility.talkback.NotificationActivity"
     }
 }
