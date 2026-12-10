@@ -7,9 +7,7 @@ which screen reader reads Android apps: [Backtalk](https://github.com/trypsynth/
 
 Switchboard is an independent project. It isn't made, supported or endorsed by HIMS or Selvas Healthcare.
 
-**It's early:** it works on the BrailleSense it has been tried on. There is no numbered release yet, but each change is
-built as the [dev pre-release](https://github.com/emassey0135/switchboard/releases/tag/dev). You set it up once, from a
-Mac, Windows or Linux computer, with Switchboard Setup.
+You set it up once, from a Mac, Windows or Linux computer, with Switchboard Setup.
 
 ## What it does
 
@@ -51,16 +49,16 @@ Fn with Delete puts the BrailleSense to sleep, as its power button does.
 ## Setting up
 
 You need the BrailleSense 7, a Mac, Windows or Linux computer connected to the internet, and a USB cable that carries
-data. Download Switchboard Setup for your computer, from the development build for now:
+data. Download Switchboard Setup for your computer:
 
-- [Mac](https://github.com/emassey0135/switchboard/releases/download/dev/switchboard-setup-macos.dmg) (Apple silicon
-  and Intel)
-- [Windows (x86_64)](https://github.com/emassey0135/switchboard/releases/download/dev/switchboard-setup-windows-x64.exe)
+- [Mac](https://github.com/emassey0135/switchboard/releases/latest/download/switchboard-setup-macos.dmg)
+  (Apple silicon and Intel)
+- [Windows (x86_64)](https://github.com/emassey0135/switchboard/releases/latest/download/switchboard-setup-windows-x64.exe)
   (most PCs), or
-  [Windows on ARM64](https://github.com/emassey0135/switchboard/releases/download/dev/switchboard-setup-windows-arm64.exe)
-- [Linux (x86_64)](https://github.com/emassey0135/switchboard/releases/download/dev/switchboard-setup-linux-x86_64)
+  [Windows on ARM64](https://github.com/emassey0135/switchboard/releases/latest/download/switchboard-setup-windows-arm64.exe)
+- [Linux (x86_64)](https://github.com/emassey0135/switchboard/releases/latest/download/switchboard-setup-linux-x86_64)
   (most PCs), or
-  [Linux on ARM64](https://github.com/emassey0135/switchboard/releases/download/dev/switchboard-setup-linux-aarch64)
+  [Linux on ARM64](https://github.com/emassey0135/switchboard/releases/latest/download/switchboard-setup-linux-aarch64)
 
 Switchboard Setup isn't signed yet, so your computer may warn you the first time you open it. On a Mac, copy it to
 Applications, and if macOS says it can't check it, choose Open Anyway beside it in System Settings, Privacy and
