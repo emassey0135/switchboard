@@ -158,10 +158,23 @@ class SwitchboardActivity : Activity() {
 
     /** What [reader], installed, still needs: allowing the display, being turned on, its script. */
     private fun next(reader: Reader) {
+        if (!reader.mayUseSwitchboard(this)) return reinstall(reader)
         if (reader.usesSwitchboard && !Reader.hasConnected(this, reader)) return allow(reader)
         if (reader == Reader.enabled(this)) Reader.remember(this, reader) else Reader.switchTo(this, reader)
         ui.refresh()
         if (reader.usesSwitchboard) whenConnected(reader) else whenMobileScreenReaderRuns { done("${reader.label} is on") }
+    }
+
+    /**
+     * [reader] was installed after Switchboard, so Android hasn't given Switchboard its permission for being its braille
+     * display, which it gives only as Switchboard is installed: Switchboard installs itself again, and stops as it is.
+     */
+    private fun reinstall(reader: Reader) {
+        stop("Android lets Switchboard be ${reader.label}'s braille display only once Switchboard is installed again, " +
+            "since ${reader.label} was installed after it. Switchboard installs itself again now, and closes; then " +
+            "open Switchboard, and choose ${reader.label} again.")
+        Installer.finished = { problem -> main.post { Installer.finished = null; problem?.let(ui::announce) } }
+        main.postDelayed({ if (!isFinishing) Installer.reinstallSelf(this) }, REINSTALL_SAY_MS)
     }
 
     /**
@@ -323,6 +336,8 @@ class SwitchboardActivity : Activity() {
         const val CONNECT_WAIT_MS = 3_000L
         /** Sooner than anyone could answer the question about the display. */
         const val TOO_SOON_MS = 2_000L
+        /** Time to hear why Switchboard installs itself again before it does. */
+        const val REINSTALL_SAY_MS = 12_000L
         /** Time to hear why App info opens before it does. */
         const val BLOCKED_SAY_MS = 6_000L
         /** How long Android has to start the Mobile Screen Reader once it is turned on; it takes about a second. */

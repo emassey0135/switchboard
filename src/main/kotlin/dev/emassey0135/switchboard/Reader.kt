@@ -62,6 +62,13 @@ internal enum class Reader(
         .putExtra("$pkg.extra.PACKAGE", BuildConfig.APPLICATION_ID)
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
+    /**
+     * Whether Switchboard has the permission it defines for being its braille display. Android gives it only as
+     * Switchboard is installed, so not if this was installed after Switchboard ([Installer.reinstallSelf]).
+     */
+    fun mayUseSwitchboard(context: Context): Boolean = !usesSwitchboard ||
+        context.checkSelfPermission("$pkg.permission.BRAILLE_DISPLAY") == PackageManager.PERMISSION_GRANTED
+
     fun installed(context: Context): Boolean = try {
         context.packageManager.getPackageInfo(pkg, 0)
         true

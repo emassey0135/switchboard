@@ -46,7 +46,8 @@ internal object Installer {
                 val apk = download(appContext, app, say)
                 check(appContext, app, apk)?.let { throw Problem(it) }
                 say("Installing ${app.label}.")
-                commit(appContext, app, apk)
+                commit(appContext, app.pkg, apk)
+                apk.delete()
                 null
             } catch (p: Problem) {
                 p.message
@@ -56,6 +57,24 @@ internal object Installer {
             }
             if (problem != null) finished?.invoke(problem)
         }, "install").start()
+    }
+
+    /**
+     * Installs Switchboard again, from its own copy, off the main thread: Android gives it the permission a screen
+     * reader defines for being its braille display only as Switchboard is installed, so a screen reader installed after
+     * it doesn't let it be its display until then. Android asks first, unless Switchboard installed itself. Switchboard
+     * stops as it is installed; [finished] hears only a failure.
+     */
+    fun reinstallSelf(context: Context) {
+        val appContext = context.applicationContext
+        Thread({
+            try {
+                commit(appContext, appContext.packageName, File(appContext.applicationInfo.sourceDir))
+            } catch (e: Exception) {
+                Log.e(TAG, "installing Switchboard again failed", e)
+                finished?.invoke("Switchboard couldn't be installed again.")
+            }
+        }, "reinstall").start()
     }
 
     private class Problem(message: String) : Exception(message)
@@ -113,10 +132,10 @@ internal object Installer {
         return MessageDigest.getInstance("SHA-256").digest(cert.toByteArray()).joinToString("") { "%02x".format(it) }
     }
 
-    private fun commit(context: Context, app: Download, apk: File) {
+    private fun commit(context: Context, pkg: String, apk: File) {
         val installer = context.packageManager.packageInstaller
         val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
-        params.setAppPackageName(app.pkg)
+        params.setAppPackageName(pkg)
         // Android still asks unless Switchboard installed the copy being replaced; once it has, its updates go ahead
         // after Switchboard's own question alone.
         params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
@@ -133,7 +152,6 @@ internal object Installer {
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE)
             session.commit(pending.intentSender)
         }
-        apk.delete()
     }
 }
 

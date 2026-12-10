@@ -161,35 +161,8 @@ fn set_up(adb: &Adb, serialno: &str, options: &Options, report: &dyn Fn(Progress
         use_mobile_screen_reader(adb, &serial, &services);
     }
 
-    let (apk, downloaded) = match &options.switchboard_apk {
-        Some(path) => (path.clone(), false),
-        None => {
-            report(progress("info", "Downloading Switchboard."));
-            (download_first(&SWITCHBOARD_URLS, "switchboard.apk")?, true)
-        }
-    };
-    report(progress("info", "Installing Switchboard."));
-    let installed = install(adb, &serial, &apk, "Switchboard", report, true);
-    if downloaded {
-        let _ = std::fs::remove_file(&apk);
-    }
-    installed?;
-
-    // Changing which screen reader is on, and installing Backtalk, SandFly and its own updates on the BrailleSense.
-    let granted = adb.shell(
-        &serial,
-        &format!(
-            "pm grant {SWITCHBOARD} android.permission.WRITE_SECURE_SETTINGS && \
-             appops set {SWITCHBOARD} REQUEST_INSTALL_PACKAGES allow && echo granted"
-        ),
-    );
-    if !granted.text.contains("granted") {
-        return Err(format!(
-            "Couldn't give Switchboard its permissions: {}",
-            granted.text.trim()
-        ));
-    }
-
+    // The screen readers first: Android gives Switchboard the permission each defines for being its braille display
+    // only as Switchboard is installed, so one installed after it wouldn't let Switchboard be its display.
     for (app, file) in options.wanted() {
         let (apk, downloaded) = match file {
             Some(path) => (path.clone(), false),
@@ -208,6 +181,37 @@ fn set_up(adb: &Adb, serialno: &str, options: &Options, report: &dyn Fn(Progress
         }
         installed?;
     }
+    let (apk, downloaded) = match &options.switchboard_apk {
+        Some(path) => (path.clone(), false),
+        None => {
+            report(progress("info", "Downloading Switchboard."));
+            (download_first(&SWITCHBOARD_URLS, "switchboard.apk")?, true)
+        }
+    };
+    report(progress("info", "Installing Switchboard."));
+    let installed = install(adb, &serial, &apk, "Switchboard", report, true);
+    if downloaded {
+        let _ = std::fs::remove_file(&apk);
+    }
+    installed?;
+
+    ensure_display_permissions(adb, &serial, report)?;
+
+    // Changing which screen reader is on, and installing Backtalk, SandFly and its own updates on the BrailleSense.
+    let granted = adb.shell(
+        &serial,
+        &format!(
+            "pm grant {SWITCHBOARD} android.permission.WRITE_SECURE_SETTINGS && \
+             appops set {SWITCHBOARD} REQUEST_INSTALL_PACKAGES allow && echo granted"
+        ),
+    );
+    if !granted.text.contains("granted") {
+        return Err(format!(
+            "Couldn't give Switchboard its permissions: {}",
+            granted.text.trim()
+        ));
+    }
+
     // Screen readers that Switchboard installed on the BrailleSense, before, are held back by restricted settings.
     for app in [App::Backtalk, App::Sandfly] {
         adb.shell(
@@ -226,6 +230,41 @@ fn set_up(adb: &Adb, serialno: &str, options: &Options, report: &dyn Fn(Progress
         }
     }
     hand_over(adb, &serial, options.reader, report)
+}
+
+/// Makes sure Switchboard has the permission of each screen reader installed for being its braille display. Android
+/// gives it only as Switchboard is installed, so a screen reader installed after Switchboard, as on the BrailleSense, or
+/// a newer Switchboard kept rather than installed here, leaves it without: Switchboard is installed again, from its own
+/// copy on the BrailleSense, which gives it.
+fn ensure_display_permissions(adb: &Adb, serial: &str, report: &dyn Fn(Progress)) -> Result<(), String> {
+    let missing = |adb: &Adb| {
+        adb.shell(serial, &format!("dumpsys package {SWITCHBOARD}"))
+            .text
+            .lines()
+            .any(|l| l.contains("permission.BRAILLE_DISPLAY: granted=false"))
+    };
+    if !missing(adb) {
+        return Ok(());
+    }
+    report(progress(
+        "info",
+        "Installing Switchboard again, so that Android lets it be the screen readers' braille display.",
+    ));
+    let path = adb.shell(serial, &format!("pm path {SWITCHBOARD}"));
+    let apk = path
+        .text
+        .lines()
+        .find_map(|l| l.trim().strip_prefix("package:"))
+        .ok_or("Couldn't find Switchboard on the BrailleSense.")?
+        .to_string();
+    let again = adb.shell(serial, &format!("pm install -r {apk}"));
+    if !again.text.contains("Success") || missing(adb) {
+        return Err(format!(
+            "Android didn't let Switchboard be the screen readers' braille display: {}",
+            again.text.trim()
+        ));
+    }
+    Ok(())
 }
 
 /// Installs `apk`, saying what happens if it isn't simply installed. A copy signed with another key is replaced only
