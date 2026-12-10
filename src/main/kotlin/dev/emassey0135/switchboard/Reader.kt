@@ -69,6 +69,13 @@ internal enum class Reader(
     fun mayUseSwitchboard(context: Context): Boolean = !usesSwitchboard ||
         context.checkSelfPermission("$pkg.permission.BRAILLE_DISPLAY") == PackageManager.PERMISSION_GRANTED
 
+    /** When the installed copy was first installed, which installing it again changes; null if it isn't installed. */
+    fun firstInstalled(context: Context): Long? = try {
+        context.packageManager.getPackageInfo(pkg, 0).firstInstallTime
+    } catch (e: PackageManager.NameNotFoundException) {
+        null
+    }
+
     fun installed(context: Context): Boolean = try {
         context.packageManager.getPackageInfo(pkg, 0)
         true
@@ -93,7 +100,8 @@ internal enum class Reader(
     companion object {
         private const val PREFS = "switchboard"
         private const val CHOSEN = "reader"
-        private const val CONNECTED = "connected_"
+        /** When the installation of a screen reader that connected was first installed; "connected_" held true. */
+        private const val CONNECTED = "connected_install_"
         private const val SCRIPT = "script_"
         private const val ASKING = "asking_since"
         private const val ASKING_MS = 5 * 60_000L
@@ -121,12 +129,20 @@ internal enum class Reader(
         /** Remembers [reader] as the person's choice, which [keepChosen] then keeps. */
         fun remember(context: Context, reader: Reader) = prefs(context).edit().putString(CHOSEN, reader.id).apply()
 
-        /** Whether [reader] has used Switchboard as its display: it has been allowed. */
-        fun hasConnected(context: Context, reader: Reader): Boolean =
-            prefs(context).getBoolean(CONNECTED + reader.id, false)
+        /**
+         * Whether [reader], as installed now, has used Switchboard as its display: it has been allowed. Its approval is
+         * kept in its own settings, which go when it is uninstalled, so the note is of the installation that connected,
+         * by when it was first installed: a copy installed again is asked again.
+         */
+        fun hasConnected(context: Context, reader: Reader): Boolean {
+            val installed = reader.firstInstalled(context) ?: return false
+            return prefs(context).getLong(CONNECTED + reader.id, -1L) == installed
+        }
 
-        fun connected(context: Context, reader: Reader) =
-            prefs(context).edit().putBoolean(CONNECTED + reader.id, true).apply()
+        fun connected(context: Context, reader: Reader) {
+            val installed = reader.firstInstalled(context) ?: return
+            prefs(context).edit().putLong(CONNECTED + reader.id, installed).apply()
+        }
 
         /** The step aside script last offered to [reader], by its SHA-256 ([scriptHash]). */
         fun scriptOffered(context: Context, reader: Reader): String? = prefs(context).getString(SCRIPT + reader.id, null)
