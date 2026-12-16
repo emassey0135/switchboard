@@ -37,14 +37,14 @@ Use the physical button above a cell to route the cursor. Space with dot 1 or do
 previous or next item. For typing, use a Backtalk build that includes
 [the hardware braille keyboard fix](https://github.com/trypsynth/backtalk/pull/516).
 
-### BrailleSense 6 Mini (H620B, untested)
+HIMS's update 9.0.85194 locks the 6's settings to apps signed with HIMS's key, so on a 6 that has it, Backtalk
+and SandFly's braille table doesn't follow the one chosen in Global Options.
 
-Switchboard assumes the Mini uses the same Android 12 packages and settings as the H632B,
-with 20 cells and the same routing key codes as the first 20 buttons on the full-size model.
+### BrailleSense 6 Mini (H620B)
 
-If you have a Mini, please report whether Setup recognizes it, all 20 cells display text,
-and the first and last buttons route to the correct cells. After restarting, check that HIMS
-reads the main menu, your chosen reader takes over in Android apps and Home returns control to HIMS.
+The Mini uses the same Android 12 packages and settings as the H632B. Its 20 routing buttons send the same codes as
+the first 20 on the full-size model. Tried on a Mini: the display measures 20 cells, the routing buttons send
+352 to 371, and Switchboard hands the keys and display to HIMS's apps and back.
 
 ## The QWERTY keyboard
 

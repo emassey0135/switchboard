@@ -13,15 +13,20 @@ import android.os.Parcel
 import android.os.Process
 import android.os.SystemClock
 import android.util.Log
+import dev.emassey0135.braillesense.BrailleSenseModel
 
-internal fun sixCells(model: String): Int? = when (model) {
-    "H632B" -> 32
-    "H620B" -> 20
-    else -> null
+/**
+ * A BrailleSense 6's cells, which its routing keys count up to (352 over the first); null on any other model. The Mini
+ * (H620B) has 20; the full-size H632B 32, which a 6 not known yet is taken to have too.
+ */
+internal fun sixCells(model: String?): Int? = when {
+    !BrailleSenseModel.isSix(model) -> null
+    model == "H620B" -> 20
+    else -> 32
 }
 
 internal val sixCellCount: Int? get() = sixCells(Build.MODEL)
-internal val isSix: Boolean get() = sixCellCount != null
+internal val isSix: Boolean get() = BrailleSenseModel.six
 
 internal fun hasUsageAccess(context: Context): Boolean =
     context.getSystemService(AppOpsManager::class.java).checkOpNoThrow(

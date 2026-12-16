@@ -62,6 +62,8 @@ class KeysTest {
         assertEquals(32, sixCells("H632B"))
         assertNull(sixCells("H732B"))
         assertNull(sixCells("unknown"))
+        // A 6 not known yet routes as the full-size one does.
+        assertEquals(32, sixCells("H699X"))
         for (cell in 0..31) {
             val press = "${352 + cell} 0 0"
             assertEquals(KeyAction.Command("ROUTE", cell), Keys.press(press, sixCells("H632B")))

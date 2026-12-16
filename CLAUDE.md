@@ -80,6 +80,20 @@ decompiled only as a reference (kept outside the repository, never published).
   does. The user wants Backtalk or SandFly to get it, or
   their braille table kept in step with the BrailleSense's.
 
+## The BrailleSense 6 (found on a Mini, H620B, Android 12, HIMS's apps 9.0.85194, 2026-12-16)
+
+- The full-size H632B was brought up by Tamas Geczy; the Mini is the same software with 20 cells. `isSix` is the
+  SDK's `BrailleSenseModel.six` (a model starting H6); `sixCells` gives the cells, 20 on the Mini, else 32.
+- Its system UI is `com.jawon.han.systemui/.HanSystemUIService`, the same descriptor, but its interface ends at 8:
+  1 is `isShowingSystemDialog` as on the 7, and nothing says the app in front. Switchboard reads usage events
+  instead (`ForegroundActivity`), which Setup allows (`appops set ... GET_USAGE_STATS allow`).
+- The Mobile Screen Reader is `com.selvashc.screenreader`, as on the 7 (an older `com.jawon.hanscreenreader` is
+  installed too, and not in use).
+- Routing buttons arrive as an ordinary press, key code 352 over the first cell (352 to 371 on the Mini).
+- Since 9.0.85194 its settings provider answers only the system, the shell and apps signed with HIMS's key
+  (`CallerSignatureGuard`), so the SDK keeps its default braille table. Left alone: it is HIMS's to open.
+- `han_brailleinput`'s calls past 4 are numbered differently from the 7's; Switchboard only registers (3).
+
 ## Its parts
 
 - Package `com.extra.han.switchboard` (Kotlin namespace `dev.emassey0135.switchboard`): the BrailleSense only leaves
