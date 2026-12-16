@@ -48,22 +48,35 @@ class KeysTest {
         assertNull(Keys.action(0))
     }
 
+    @Test fun miniAssumesTheFirstTwentyRoutingButtonsOfTheSix() {
+        val cells = sixCells("H620B")
+        assertEquals(20, cells)
+        for (cell in 0..19) {
+            assertEquals(KeyAction.Command("ROUTE", cell), Keys.press("${352 + cell} 0 0", cells))
+        }
+        assertNull(Keys.press("372 0 0", cells))
+        assertNull(Keys.press("383 0 0", cells))
+    }
+
     @Test fun physicalRoutingOnTheSix() {
+        assertEquals(32, sixCells("H632B"))
+        assertNull(sixCells("H732B"))
+        assertNull(sixCells("unknown"))
         for (cell in 0..31) {
             val press = "${352 + cell} 0 0"
-            assertEquals(KeyAction.Command("ROUTE", cell), Keys.press(press, true))
-            assertNull(Keys.press(press, false))
+            assertEquals(KeyAction.Command("ROUTE", cell), Keys.press(press, sixCells("H632B")))
+            assertNull(Keys.press(press, null))
         }
-        assertNull(Keys.press("351 0 0", true))
-        assertNull(Keys.press("384 0 0", true))
-        assertNull(Keys.press(null, true))
+        assertNull(Keys.press("351 0 0", 32))
+        assertNull(Keys.press("384 0 0", 32))
+        assertNull(Keys.press(null, 32))
     }
 
     @Test fun navigationOnTheSixLeavesOtherChordsAlone() {
-        assertEquals(KeyAction.Command("NAV_ITEM_PREVIOUS"), Keys.press("19 0 12288", true))
-        assertEquals(KeyAction.Command("NAV_ITEM_NEXT"), Keys.press("20 0 24576", true))
-        assertEquals(KeyAction.Braille(8, true), Keys.press("20 0 24576", false))
-        assertEquals(KeyAction.Braille(1, false), Keys.press("0 0 4096", true))
+        assertEquals(KeyAction.Command("NAV_ITEM_PREVIOUS"), Keys.press("19 0 12288", 32))
+        assertEquals(KeyAction.Command("NAV_ITEM_NEXT"), Keys.press("20 0 24576", 32))
+        assertEquals(KeyAction.Braille(8, true), Keys.press("20 0 24576", null))
+        assertEquals(KeyAction.Braille(1, false), Keys.press("0 0 4096", 32))
     }
 
     @Test fun theChordIsTheThirdNumberOfAPress() {

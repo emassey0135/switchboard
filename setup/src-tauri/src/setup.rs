@@ -212,8 +212,8 @@ fn set_up(adb: &Adb, serialno: &str, options: &Options, report: &dyn Fn(Progress
         ));
     }
 
-    // On the full-size 6, HIMS's system UI can't tell Switchboard which app is in front.
-    if adb.shell(&serial, "getprop ro.product.model").text.trim() == "H632B" {
+    // On the 6, HIMS's system UI can't tell Switchboard which app is in front.
+    if device::is_six(adb.shell(&serial, "getprop ro.product.model").text.trim()) {
         report(progress(
             "info",
             "Giving Switchboard usage access to identify the foreground app.",

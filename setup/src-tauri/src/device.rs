@@ -128,14 +128,21 @@ fn check(adb: &Adb, device: &mut Device) {
     }
 }
 
+pub fn is_six(model: &str) -> bool {
+    matches!(model, "H632B" | "H620B")
+}
+
 fn supported(product: &str, model: &str) -> bool {
-    product.starts_with("BrailleSense7") || (product == "BrailleSense" && model == "H632B")
+    product.starts_with("BrailleSense7") || (product.starts_with("BrailleSense") && is_six(model))
 }
 
 #[test]
 fn supported_models() {
     assert!(supported("BrailleSense7", "H732B"));
     assert!(supported("BrailleSense", "H632B"));
+    assert!(supported("BrailleSense", "H620B"));
+    assert!(supported("BrailleSenseMini", "H620B"));
+    assert!(!supported("other", "H620B"));
     assert!(!supported("BrailleSense", "unknown"));
     assert!(!supported("other", "H632B"));
 }

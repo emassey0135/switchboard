@@ -14,7 +14,14 @@ import android.os.Process
 import android.os.SystemClock
 import android.util.Log
 
-internal val fullSizeSix: Boolean get() = Build.MODEL == "H632B"
+internal fun sixCells(model: String): Int? = when (model) {
+    "H632B" -> 32
+    "H620B" -> 20
+    else -> null
+}
+
+internal val sixCellCount: Int? get() = sixCells(Build.MODEL)
+internal val isSix: Boolean get() = sixCellCount != null
 
 internal fun hasUsageAccess(context: Context): Boolean =
     context.getSystemService(AppOpsManager::class.java).checkOpNoThrow(
@@ -30,7 +37,7 @@ internal fun hasUsageAccess(context: Context): Boolean =
  */
 internal class SystemUi(private val context: Context) {
     @Volatile private var binder: IBinder? = null
-    private val systemPackage = if (fullSizeSix) "com.jawon.han.systemui" else "com.selvashc.systemui"
+    private val systemPackage = if (isSix) "com.jawon.han.systemui" else "com.selvashc.systemui"
     private var bound = false
     private var triedAt = 0L
 
@@ -67,7 +74,7 @@ internal class SystemUi(private val context: Context) {
 
     /** The package of the activity in front, or null if it can't be told. */
     fun topPackage(): String? =
-        if (fullSizeSix) lastResumedPackage() else call(TOP_PACKAGE) { it.readString() }
+        if (isSix) lastResumedPackage() else call(TOP_PACKAGE) { it.readString() }
 
     // The 6 has isShowingSystemDialog but no getTopActivityPackageName.
     private val activity = ForegroundActivity()

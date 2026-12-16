@@ -57,12 +57,12 @@ internal object Keys {
         return KeyAction.Braille(Chords.dots(chord, eight = true), chord and Chords.SPACE != 0)
     }
 
-    /** The 6 reports its 32 physical routing buttons in the first field of an ordinary press. */
-    fun press(data: String?, six: Boolean): KeyAction? {
+    /** The 6 reports its physical routing buttons in the first field of an ordinary press. */
+    fun press(data: String?, sixCells: Int?): KeyAction? {
         val chord = chordOf(data)
-        if (six) {
+        if (sixCells != null) {
             val key = data?.substringBefore(' ')?.toIntOrNull() ?: return null
-            if (key in 352..383) return KeyAction.Command("ROUTE", key - 352)
+            if (key in 352 until 352 + sixCells) return KeyAction.Command("ROUTE", key - 352)
             when (chord) {
                 Chords.SPACE or Chords.DOT1 -> return KeyAction.Command("NAV_ITEM_PREVIOUS")
                 Chords.SPACE or Chords.DOT4 -> return KeyAction.Command("NAV_ITEM_NEXT")

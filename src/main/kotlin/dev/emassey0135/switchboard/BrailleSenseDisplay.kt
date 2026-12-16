@@ -124,7 +124,7 @@ internal abstract class BrailleSenseDisplay : Service() {
             Log.d(TAG, "registered for the braille keys")
         }
         // Only until the output service measures the display.
-        val initialWidth = if (fullSizeSix) 32 else 40
+        val initialWidth = sixCellCount ?: 40
         safely("start") { h.start(NAME, output.width.takeIf { it > 0 } ?: initialWidth) }
     }
 
@@ -212,7 +212,7 @@ internal abstract class BrailleSenseDisplay : Service() {
         val action = when (code) {
             // A cell touched with a front Cursor button held, counted from 1.
             ROUTING -> KeyAction.Command("ROUTE", value - 1)
-            CHORD -> Keys.press(data, fullSizeSix)
+            CHORD -> Keys.press(data, sixCellCount)
             else -> null
         } ?: return false
         if (!readerInFront()) {

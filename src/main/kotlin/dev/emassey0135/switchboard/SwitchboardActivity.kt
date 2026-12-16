@@ -135,7 +135,7 @@ class SwitchboardActivity : Activity() {
     private fun choose(reader: Reader) = ui.launch {
         if (!Reader.canSwitch(this)) return@launch stop(
             "Switchboard needs a permission given from a computer before it can change the screen reader")
-        if (fullSizeSix && reader.usesSwitchboard && !hasUsageAccess(this)) return@launch stop(
+        if (isSix && reader.usesSwitchboard && !hasUsageAccess(this)) return@launch stop(
             "Switchboard needs usage access to tell which app is in front. Run Switchboard Setup again.")
         if (reader.installed(this)) return@launch next(reader)
         val download = reader.download() ?: return@launch stop("${reader.label} isn't installed")

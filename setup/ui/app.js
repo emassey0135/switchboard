@@ -49,7 +49,8 @@ function setStatus(text) {
 
 /** What a device is, and whether setup can use it. */
 function describe(device) {
-  const kind = device.braillesense ? (device.model === 'H632B' ? 'BrailleSense 6' : 'BrailleSense 7') : device.model || 'An Android device';
+  const models = { H632B: 'BrailleSense 6', H620B: 'BrailleSense 6 Mini (untested)' };
+  const kind = device.braillesense ? models[device.model] || 'BrailleSense 7' : device.model || 'An Android device';
   const how = device.connection === 'usb' ? 'connected by USB' : 'connected wirelessly';
   switch (device.state) {
     case 'unauthorized':
