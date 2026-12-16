@@ -11,6 +11,7 @@ import android.os.Build
 import android.os.IBinder
 import android.os.Parcel
 import android.os.Process
+import android.os.SystemClock
 import android.util.Log
 
 internal val fullSizeSix: Boolean get() = Build.MODEL == "H632B"
@@ -68,18 +69,12 @@ internal class SystemUi(private val context: Context) {
     fun topPackage(): String? =
         if (fullSizeSix) lastResumedPackage() else call(TOP_PACKAGE) { it.readString() }
 
-    // The 6 has isShowingSystemDialog but no getTopActivityPackageName. Keep the last
-    // resumed package in memory and read only new events after the first lookup.
-    private var lastCheck = 0L
-    private var foreground: String? = null
+    // The 6 has isShowingSystemDialog but no getTopActivityPackageName.
+    private val activity = ForegroundActivity()
 
     @Synchronized private fun lastResumedPackage(): String? {
         val now = System.currentTimeMillis()
-        if (now < lastCheck) {
-            lastCheck = 0
-            foreground = null
-        }
-        val since = if (lastCheck == 0L) now - 86_400_000L else lastCheck
+        val since = activity.since(now, SystemClock.elapsedRealtime())
         val usage = context.getSystemService(UsageStatsManager::class.java)
         val events = try {
             usage.queryEvents(since, now + 1)
@@ -89,12 +84,13 @@ internal class SystemUi(private val context: Context) {
         val event = UsageEvents.Event()
         while (events.hasNextEvent() && events.getNextEvent(event)) {
             when (event.eventType) {
-                UsageEvents.Event.ACTIVITY_RESUMED -> foreground = event.packageName
-                UsageEvents.Event.ACTIVITY_PAUSED -> if (foreground == event.packageName) foreground = null
+                UsageEvents.Event.ACTIVITY_RESUMED ->
+                    activity.resumed(event.timeStamp, event.packageName, event.className)
+                UsageEvents.Event.ACTIVITY_PAUSED ->
+                    activity.paused(event.timeStamp, event.packageName, event.className)
             }
         }
-        lastCheck = now
-        return foreground
+        return activity.current
     }
 
     /** Whether one of HIMS's system dialogs is showing; true if it can't be told, so that keys are left alone. */
