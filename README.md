@@ -1,7 +1,7 @@
 # Switchboard
 
-Lets Backtalk or SandFly read Android apps on the HIMS BrailleSense 7, using the BrailleSense's own braille keyboard
-and display, while HIMS's own apps, and other apps that speak for themselves, keep working as they do. You choose
+Lets Backtalk or SandFly read Android apps on the full-size HIMS BrailleSense 6 and the BrailleSense 7, using the
+BrailleSense's own braille keyboard and display, while HIMS's own apps, and other apps that speak for themselves, keep working as they do. You choose
 which screen reader reads Android apps: [Backtalk](https://github.com/trypsynth/backtalk),
 [SandFly](https://github.com/aaron-gh/SandFly), or the BrailleSense's own Mobile Screen Reader. It needs no root.
 
@@ -26,6 +26,18 @@ You set it up once, from a Mac, Windows or Linux computer, with Switchboard Setu
   it starts; Switchboard turns it off again once Backtalk or SandFly is ready, including on the lock screen. If one
   never connects after a restart, the Mobile Screen Reader is left on by itself.
 
+## Full-size BrailleSense 6
+
+The H632B needs Android 12 and the Mobile Screen Reader package `com.selvashc.screenreader`.
+On this model, Switchboard Setup grants usage access so Switchboard can tell which app is in front.
+It reads Android activity events locally and keeps the last foreground package in memory. The 7
+gets this information from HIMS's system UI and needs no usage access.
+
+Use the physical button above a cell to route the cursor. Space with dot 1 or dot 4 moves to the
+previous or next item. For typing, use a Backtalk build that includes
+[the hardware braille keyboard fix](https://github.com/trypsynth/backtalk/pull/516).
+The BrailleSense 6 Mini hasn't been tested.
+
 ## The QWERTY keyboard
 
 The BrailleSense handles its QWERTY keyboard itself, before any screen reader gets the keys, and keeps some of them:
@@ -48,7 +60,7 @@ Fn with Delete puts the BrailleSense to sleep, as its power button does.
 
 ## Setting up
 
-You need the BrailleSense 7, a Mac, Windows or Linux computer connected to the internet, and a USB cable that carries
+You need a supported BrailleSense, a Mac, Windows or Linux computer connected to the internet, and a USB cable that carries
 data. Download Switchboard Setup for your computer:
 
 - [Mac](https://github.com/emassey0135/switchboard/releases/latest/download/switchboard-setup-macos.dmg)

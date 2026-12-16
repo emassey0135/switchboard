@@ -48,6 +48,24 @@ class KeysTest {
         assertNull(Keys.action(0))
     }
 
+    @Test fun physicalRoutingOnTheSix() {
+        for (cell in 0..31) {
+            val press = "${352 + cell} 0 0"
+            assertEquals(KeyAction.Command("ROUTE", cell), Keys.press(press, true))
+            assertNull(Keys.press(press, false))
+        }
+        assertNull(Keys.press("351 0 0", true))
+        assertNull(Keys.press("384 0 0", true))
+        assertNull(Keys.press(null, true))
+    }
+
+    @Test fun navigationOnTheSixLeavesOtherChordsAlone() {
+        assertEquals(KeyAction.Command("NAV_ITEM_PREVIOUS"), Keys.press("19 0 12288", true))
+        assertEquals(KeyAction.Command("NAV_ITEM_NEXT"), Keys.press("20 0 24576", true))
+        assertEquals(KeyAction.Braille(8, true), Keys.press("20 0 24576", false))
+        assertEquals(KeyAction.Braille(1, false), Keys.press("0 0 4096", true))
+    }
+
     @Test fun theChordIsTheThirdNumberOfAPress() {
         assertEquals(24576, Keys.chordOf("20 0 24576"))
         assertNull(Keys.chordOf(null))

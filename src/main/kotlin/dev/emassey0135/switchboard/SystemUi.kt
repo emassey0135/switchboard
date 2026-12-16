@@ -1,23 +1,35 @@
 package dev.emassey0135.switchboard
 
+import android.app.AppOpsManager
+import android.app.usage.UsageEvents
+import android.app.usage.UsageStatsManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.ServiceConnection
+import android.os.Build
 import android.os.IBinder
 import android.os.Parcel
+import android.os.Process
 import android.util.Log
 
+internal val fullSizeSix: Boolean get() = Build.MODEL == "H632B"
+
+internal fun hasUsageAccess(context: Context): Boolean =
+    context.getSystemService(AppOpsManager::class.java).checkOpNoThrow(
+        AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), context.packageName,
+    ) == AppOpsManager.MODE_ALLOWED
+
 /**
- * HIMS's system UI (`com.selvashc.systemui.HanSystemUIService`, interface `com.jawon.han.systemui.IHanSystemUI`),
- * which knows the app in front and whether one of its own dialogs (the task list, a status message) is over it, as
- * the Mobile Screen Reader asks it. Reached by transaction number alone, as only these two are needed.
+ * HIMS's system UI reports whether a native dialog is open on either model.
+ * On the 7 it also reports which app is in front.
  *
  * The service can't run before the device is first unlocked after it starts, while Switchboard can, so it is bound
  * again whenever it is wanted and isn't there, until it is.
  */
 internal class SystemUi(private val context: Context) {
     @Volatile private var binder: IBinder? = null
+    private val systemPackage = if (fullSizeSix) "com.jawon.han.systemui" else "com.selvashc.systemui"
     private var bound = false
     private var triedAt = 0L
 
@@ -30,7 +42,7 @@ internal class SystemUi(private val context: Context) {
         if (bound) return
         triedAt = android.os.SystemClock.uptimeMillis()
         bound = try {
-            context.bindService(Intent().setClassName(PACKAGE, "$PACKAGE.HanSystemUIService"), connection,
+            context.bindService(Intent().setClassName(systemPackage, "$systemPackage.HanSystemUIService"), connection,
                 Context.BIND_AUTO_CREATE)
         } catch (e: SecurityException) {
             false
@@ -53,7 +65,37 @@ internal class SystemUi(private val context: Context) {
     }
 
     /** The package of the activity in front, or null if it can't be told. */
-    fun topPackage(): String? = call(TOP_PACKAGE) { it.readString() }
+    fun topPackage(): String? =
+        if (fullSizeSix) lastResumedPackage() else call(TOP_PACKAGE) { it.readString() }
+
+    // The 6 has isShowingSystemDialog but no getTopActivityPackageName. Keep the last
+    // resumed package in memory and read only new events after the first lookup.
+    private var lastCheck = 0L
+    private var foreground: String? = null
+
+    @Synchronized private fun lastResumedPackage(): String? {
+        val now = System.currentTimeMillis()
+        if (now < lastCheck) {
+            lastCheck = 0
+            foreground = null
+        }
+        val since = if (lastCheck == 0L) now - 86_400_000L else lastCheck
+        val usage = context.getSystemService(UsageStatsManager::class.java)
+        val events = try {
+            usage.queryEvents(since, now + 1)
+        } catch (_: SecurityException) {
+            null
+        } ?: return null
+        val event = UsageEvents.Event()
+        while (events.hasNextEvent() && events.getNextEvent(event)) {
+            when (event.eventType) {
+                UsageEvents.Event.ACTIVITY_RESUMED -> foreground = event.packageName
+                UsageEvents.Event.ACTIVITY_PAUSED -> if (foreground == event.packageName) foreground = null
+            }
+        }
+        lastCheck = now
+        return foreground
+    }
 
     /** Whether one of HIMS's system dialogs is showing; true if it can't be told, so that keys are left alone. */
     fun dialogShowing(): Boolean = call(SYSTEM_DIALOG) { it.readInt() != 0 } ?: true
@@ -78,7 +120,6 @@ internal class SystemUi(private val context: Context) {
     }
 
     private companion object {
-        const val PACKAGE = "com.selvashc.systemui"
         const val DESCRIPTOR = "com.jawon.han.systemui.IHanSystemUI"
         const val SYSTEM_DIALOG = 1 // isShowingSystemDialog
         const val TOP_PACKAGE = 9 // getTopActivityPackageName

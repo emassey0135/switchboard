@@ -19,8 +19,8 @@ android {
     defaultConfig {
         // The BrailleSense leaves the keys to an app of its own, which it knows by a com.extra.han.* name.
         applicationId = 'com.extra.han.switchboard'
-        // Every BrailleSense 7 runs Android 15.
-        minSdk = 35
+        // The full-size BrailleSense 6 runs Android 12.
+        minSdk = 31
         targetSdk = 35
         // GitHub Actions gives each build the number of commits as its version code, so that every build is newer than
         // the ones before it, and adds -dev.N to the name of builds that aren't releases.
@@ -53,7 +53,7 @@ android {
     }
 
     lint {
-        // Android 15 is every BrailleSense 7; it isn't a Play Store app, and runs on nothing else (no ChromeOS, no x86).
+        // For BrailleSense hardware only (no ChromeOS or x86).
         // The BrailleSense's launcher lists apps by name, with no icon, and Switchboard keeps nothing to back up.
         disable 'OldTargetApi', 'ChromeOsAbiSupport', 'MissingApplicationIcon', 'DataExtractionRules'
     }

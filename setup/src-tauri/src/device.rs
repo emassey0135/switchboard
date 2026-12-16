@@ -34,7 +34,7 @@ pub struct Device {
     /// What adb reports: "device", "unauthorized", "offline", or "no permissions".
     pub state: String,
     pub model: String,
-    /// Whether it is a BrailleSense 7, the device Switchboard is for.
+    /// Whether Switchboard supports this BrailleSense.
     pub braillesense: bool,
     /// The version of Switchboard installed on it, if it is.
     pub switchboard: Option<String>,
@@ -112,8 +112,7 @@ fn check(adb: &Adb, device: &mut Device) {
         if let Some(serialno) = line.strip_prefix("serialno=") {
             device.serialno = serialno.to_string();
         } else if let Some(product) = line.strip_prefix("product=") {
-            // Its build's fingerprint begins SELVAS/BrailleSense7/BrailleSense7.
-            device.braillesense = product.starts_with("BrailleSense7");
+            device.braillesense = supported(product, &device.model);
         } else if let Some(package) = line.strip_prefix("package:") {
             packages.push(package.to_string());
         } else if let Some(version) = line.strip_prefix("versionName=") {
@@ -127,6 +126,18 @@ fn check(adb: &Adb, device: &mut Device) {
     if !has(SWITCHBOARD) {
         device.switchboard = None;
     }
+}
+
+fn supported(product: &str, model: &str) -> bool {
+    product.starts_with("BrailleSense7") || (product == "BrailleSense" && model == "H632B")
+}
+
+#[test]
+fn supported_models() {
+    assert!(supported("BrailleSense7", "H732B"));
+    assert!(supported("BrailleSense", "H632B"));
+    assert!(!supported("BrailleSense", "unknown"));
+    assert!(!supported("other", "H632B"));
 }
 
 /// adb's current name for the device with this serial number, however it is connected now.
