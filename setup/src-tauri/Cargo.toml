@@ -1,7 +1,7 @@
 [package]
 name = "switchboard-setup"
-version = "0.1.0"
-description = "Sets Switchboard up on a BrailleSense 7 from a computer"
+version = "0.2.0"
+description = "Sets Switchboard up on a BrailleSense from a computer"
 authors = ["Elijah Massey"]
 license = "Apache-2.0"
 edition = "2021"
