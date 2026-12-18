@@ -1,8 +1,8 @@
 # Switchboard
 
-Lets Backtalk or SandFly read Android apps on the full-size HIMS BrailleSense 6 and the BrailleSense 7, using the
-BrailleSense's own braille keyboard and display, while HIMS's own apps, and other apps that speak for themselves, keep working as they do. You choose
-which screen reader reads Android apps: [Backtalk](https://github.com/trypsynth/backtalk),
+Lets Backtalk or SandFly read Android apps on the HIMS BrailleSense 7, BrailleSense 6 and 6 Mini, using the
+BrailleSense's own braille keyboard and display, while HIMS's own apps, and other apps that speak for themselves, keep
+working as they do. You choose which screen reader reads Android apps: [Backtalk](https://github.com/trypsynth/backtalk),
 [SandFly](https://github.com/aaron-gh/SandFly), or the BrailleSense's own Mobile Screen Reader. It needs no root.
 
 Switchboard is an independent project. It isn't made, supported or endorsed by HIMS or Selvas Healthcare.
@@ -13,7 +13,8 @@ You set it up once, from a Mac, Windows or Linux computer, with Switchboard Setu
 
 - **The BrailleSense's keys and display for Backtalk or SandFly.** In Android apps, the braille keyboard is their
   braille display's keyboard: their own braille commands apply, Backspace is dot 7 and Enter dot 8, the right scroll
-  keys pan, the left ones move by item, and touching a cell with a Cursor button held routes there. Their braille
+  keys pan, the left ones move by item, and the routing button above a cell routes there (on the 7, touching the cell
+  with a Cursor button held). Their braille
   shows on the BrailleSense's display, cursor included. Backspace with Enter and G toggles their braille grade (Space
   with G is still the BrailleSense's own), Backspace with Enter and R opens Android's recent apps (F1 with F4 is still
   the BrailleSense's task list), and Space with R puts their line back on the display.
@@ -28,19 +29,15 @@ You set it up once, from a Mac, Windows or Linux computer, with Switchboard Setu
 
 ## BrailleSense 6
 
-The H632B needs Android 12 and the Mobile Screen Reader package `com.selvashc.screenreader`.
-On this model, Switchboard Setup grants usage access so Switchboard can tell which app is in front.
-It reads Android activity events locally and keeps the last foreground package in memory. The 7
-gets this information from HIMS's system UI and needs no usage access.
+Switchboard works the same on the full-size BrailleSense 6 (H632B) and the 6 Mini (H620B), which run Android 12, with
+two differences:
 
-Use the physical button above a cell to route the cursor. For typing, use a Backtalk build that includes
-[the hardware braille keyboard fix](https://github.com/trypsynth/backtalk/pull/516).
-
-### BrailleSense 6 Mini (H620B)
-
-The Mini uses the same Android 12 packages and settings as the H632B. Its 20 routing buttons send the same codes as
-the first 20 on the full-size model. Tried on a Mini: the display measures 20 cells, the routing buttons send
-352 to 371, and Switchboard hands the keys and display to HIMS's apps and back.
+- HIMS's system UI on the 6 can't tell Switchboard which app is in front, so Switchboard Setup gives Switchboard
+  usage access, and Switchboard reads Android's activity events on the BrailleSense instead. It keeps only the app in
+  front, in memory.
+- Typing with Backtalk needs a build from 16 December 2026 or later, with
+  [the fix for braille displays on devices without five-point touch](https://github.com/trypsynth/backtalk/pull/516).
+  Switchboard Setup installs the latest, and Backtalk updates itself.
 
 ## The QWERTY keyboard
 
@@ -96,7 +93,8 @@ to be used with a screen reader, and says setup's progress as it goes.
 
 Switchboard Setup downloads Switchboard and the screen readers on the computer, so the BrailleSense needn't be online,
 and installs them; installed from a computer, they also don't need Android's "Allow restricted settings". It gives
-Switchboard the two permissions only a computer can give: changing which screen reader is on, and installing apps. Then
+Switchboard the permissions only a computer can give: changing which screen reader is on, installing apps, and on the
+6, usage access. Then
 Switchboard finishes on the BrailleSense, as when you choose a screen reader in it: Backtalk or SandFly asks whether
 Switchboard may be its braille display, which the Mobile Screen Reader reads (choose **Allow**), and then whether to
 install its step aside script (choose **Install**).

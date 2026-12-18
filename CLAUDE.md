@@ -91,10 +91,10 @@ decompiled only as a reference (kept outside the repository, never published).
   installed too, and not in use).
 - Routing buttons arrive as an ordinary press, key code 352 over the first cell (352 to 371 on the Mini).
 - Since 9.0.85194 its settings provider answers only the system, the shell and apps signed with HIMS's key
-  (`CallerSignatureGuard`), as the 7's does from firmware 1.5. Switchboard reads only Message Display Time from it
-  (how long to wait before putting the reader's line back after a HIMS message), so there, as on a 7 with 1.5, it
-  waits the default 3 seconds. The screen readers' braille tables are their own either way. Left alone: it is
-  HIMS's to open.
+  (`CallerSignatureGuard`), as the 7's does from firmware 1.5. There, as on a 7 with 1.5, the SDK follows its own
+  copy of the Global Options (set with Space-O, its options form): Switchboard's own screens read by it, and the
+  wait before putting the reader's line back after a HIMS message is its Message Display Time. The screen readers'
+  braille tables are their own either way. Left alone: it is HIMS's to open.
 - `han_brailleinput`'s calls past 4 are numbered differently from the 7's; Switchboard only registers (3).
 
 ## Its parts
