@@ -135,6 +135,8 @@ class SwitchboardActivity : Activity() {
     private fun choose(reader: Reader) = ui.launch {
         if (!Reader.canSwitch(this)) return@launch stop(
             "Switchboard needs a permission given from a computer before it can change the screen reader")
+        if (isSix && reader.usesSwitchboard && !hasUsageAccess(this)) return@launch stop(
+            "Switchboard needs usage access to tell which app is in front. Run Switchboard Setup again.")
         if (reader.installed(this)) return@launch next(reader)
         val download = reader.download() ?: return@launch stop("${reader.label} isn't installed")
         if (!Installer.canInstall(this)) {
@@ -182,6 +184,10 @@ class SwitchboardActivity : Activity() {
      * Reader on to answer it, and turns it on on coming back.
      */
     private fun allow(reader: Reader, tries: Int = 1) {
+        if (!Reader.HIMS.installed(this)) {
+            stop("Enable the Mobile Screen Reader first so it can read the permission dialog.")
+            return
+        }
         if (tries == 1) run?.said("${reader.label} asks whether Switchboard may be its braille display: choose Allow.")
         Reader.turnOnForNow(this, Reader.HIMS)
         whenMobileScreenReaderRuns {
@@ -252,6 +258,7 @@ class SwitchboardActivity : Activity() {
      * The Mobile Screen Reader is put back meanwhile, so that something reads.
      */
     private fun blocked(reader: Reader) {
+        if (!Reader.HIMS.installed(this)) return stop("Android turned ${reader.label} off. Enable the Mobile Screen Reader.")
         Reader.turnOn(this, Reader.HIMS)
         ui.refresh()
         stop("Android turned ${reader.label} off, so the Mobile Screen Reader is on. In ${reader.label}'s App " +

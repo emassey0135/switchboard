@@ -123,7 +123,9 @@ internal abstract class BrailleSenseDisplay : Service() {
             input = HanInputClient(this) { code, value, data -> onKey(code, value, data) }.also { it.claim() }
             Log.d(TAG, "registered for the braille keys")
         }
-        safely("start") { h.start(NAME, output.width.takeIf { it > 0 } ?: DEFAULT_CELLS) }
+        // Only until the output service measures the display.
+        val initialWidth = sixCellCount ?: 40
+        safely("start") { h.start(NAME, output.width.takeIf { it > 0 } ?: initialWidth) }
     }
 
     /** The screen reader's cells, one byte each, bit 0 for dot 1. */
@@ -210,7 +212,7 @@ internal abstract class BrailleSenseDisplay : Service() {
         val action = when (code) {
             // A cell touched with a front Cursor button held, counted from 1.
             ROUTING -> KeyAction.Command("ROUTE", value - 1)
-            CHORD -> Keys.chordOf(data)?.let(Keys::action)
+            CHORD -> Keys.press(data, sixCellCount)
             else -> null
         } ?: return false
         if (!readerInFront()) {
@@ -240,8 +242,6 @@ internal abstract class BrailleSenseDisplay : Service() {
             private set
 
         private const val NAME = "BrailleSense"
-        /** Until the display has been measured, which happens when it is first taken. */
-        private const val DEFAULT_CELLS = 40
         private const val CHORD = -1
         private const val ROUTING = -7
         /** How soon after a system key HIMS's system UI sends its own Space-R. */

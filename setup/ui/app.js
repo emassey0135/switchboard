@@ -49,7 +49,8 @@ function setStatus(text) {
 
 /** What a device is, and whether setup can use it. */
 function describe(device) {
-  const kind = device.braillesense ? 'BrailleSense 7' : device.model || 'An Android device';
+  const models = { H632B: 'BrailleSense 6', H620B: 'BrailleSense 6 Mini' };
+  const kind = device.braillesense ? models[device.model] || 'BrailleSense 7' : device.model || 'An Android device';
   const how = device.connection === 'usb' ? 'connected by USB' : 'connected wirelessly';
   switch (device.state) {
     case 'unauthorized':
@@ -59,7 +60,7 @@ function describe(device) {
     case 'offline':
       return `${kind}, ${how}: not answering`;
     case 'device': {
-      if (!device.braillesense) return `${kind}, ${how}: not a BrailleSense 7`;
+      if (!device.braillesense) return `${kind}, ${how}: unsupported device`;
       const has = [];
       if (device.switchboard) has.push(`Switchboard ${device.switchboard}`);
       if (device.backtalk) has.push('Backtalk');

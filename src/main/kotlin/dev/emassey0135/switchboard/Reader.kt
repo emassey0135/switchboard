@@ -77,8 +77,8 @@ internal enum class Reader(
     }
 
     fun installed(context: Context): Boolean = try {
-        context.packageManager.getPackageInfo(pkg, 0)
-        true
+        val app = context.packageManager.getApplicationInfo(pkg, 0)
+        this != HIMS || app.enabled
     } catch (e: PackageManager.NameNotFoundException) {
         false
     }
@@ -231,6 +231,7 @@ internal enum class Reader(
             val chosen = chosen(context) ?: return
             Log.i(TAG, "after the start: ${chosen.label} chosen, connected: ${BrailleSenseDisplay.connected?.label}")
             if (!chosen.usesSwitchboard || BrailleSenseDisplay.connected == chosen || !canSwitch(context)) return
+            if (!HIMS.installed(context)) return
             if (enabled(context) == HIMS && enabledServices(context).none { packageOf(it) == chosen.pkg }) return
             Log.w(TAG, "${chosen.label} didn't connect after the device started: leaving the Mobile Screen Reader on")
             turnOn(context, HIMS)

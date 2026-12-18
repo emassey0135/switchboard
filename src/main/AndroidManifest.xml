@@ -13,7 +13,11 @@
     <uses-permission android:name="fyi.quin.backtalk.permission.BRAILLE_DISPLAY" />
     <uses-permission android:name="io.github.aaron_gh.sandfly.permission.BRAILLE_DISPLAY" />
 
+    <!-- On the 6 only, Setup grants usage access to identify the foreground app. -->
+    <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" tools:ignore="ProtectedPermissions" />
+
     <queries>
+        <package android:name="com.jawon.han.systemui" />
         <!-- HIMS's system UI, which knows the app in front and its own dialogs. -->
         <package android:name="com.selvashc.systemui" />
         <package android:name="com.selvashc.screenreader" />

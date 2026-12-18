@@ -48,6 +48,40 @@ class KeysTest {
         assertNull(Keys.action(0))
     }
 
+    @Test fun miniAssumesTheFirstTwentyRoutingButtonsOfTheSix() {
+        val cells = sixCells("H620B")
+        assertEquals(20, cells)
+        for (cell in 0..19) {
+            assertEquals(KeyAction.Command("ROUTE", cell), Keys.press("${352 + cell} 0 0", cells))
+        }
+        assertNull(Keys.press("372 0 0", cells))
+        assertNull(Keys.press("383 0 0", cells))
+    }
+
+    @Test fun physicalRoutingOnTheSix() {
+        assertEquals(32, sixCells("H632B"))
+        assertNull(sixCells("H732B"))
+        assertNull(sixCells("unknown"))
+        // A 6 not known yet routes as the full-size one does.
+        assertEquals(32, sixCells("H699X"))
+        for (cell in 0..31) {
+            val press = "${352 + cell} 0 0"
+            assertEquals(KeyAction.Command("ROUTE", cell), Keys.press(press, sixCells("H632B")))
+            assertNull(Keys.press(press, null))
+        }
+        assertNull(Keys.press("351 0 0", 32))
+        assertNull(Keys.press("384 0 0", 32))
+        assertNull(Keys.press(null, 32))
+    }
+
+    @Test fun chordsOnTheSixGoToTheScreenReaderAsOnTheSeven() {
+        // Space with dot 1 and dot 4 are the screen reader's previous and next line on both.
+        assertEquals(KeyAction.Braille(1, true), Keys.press("19 0 12288", 32))
+        assertEquals(KeyAction.Braille(8, true), Keys.press("20 0 24576", 32))
+        assertEquals(KeyAction.Braille(8, true), Keys.press("20 0 24576", null))
+        assertEquals(KeyAction.Braille(1, false), Keys.press("0 0 4096", 32))
+    }
+
     @Test fun theChordIsTheThirdNumberOfAPress() {
         assertEquals(24576, Keys.chordOf("20 0 24576"))
         assertNull(Keys.chordOf(null))

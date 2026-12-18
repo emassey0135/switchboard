@@ -57,6 +57,16 @@ internal object Keys {
         return KeyAction.Braille(Chords.dots(chord, eight = true), chord and Chords.SPACE != 0)
     }
 
+    /** The 6 reports its physical routing buttons in the first field of an ordinary press. */
+    fun press(data: String?, sixCells: Int?): KeyAction? {
+        val chord = chordOf(data)
+        if (sixCells != null) {
+            val key = data?.substringBefore(' ')?.toIntOrNull() ?: return null
+            if (key in 352 until 352 + sixCells) return KeyAction.Command("ROUTE", key - 352)
+        }
+        return chord?.let(::action)
+    }
+
     /** The raw chord in a `han_brailleinput` press's text, `"keycode meta chord"`; null if it isn't one. */
     fun chordOf(data: String?): Int? = data?.split(' ')?.getOrNull(2)?.toIntOrNull()
 }

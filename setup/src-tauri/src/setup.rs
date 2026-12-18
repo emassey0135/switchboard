@@ -212,12 +212,27 @@ fn set_up(adb: &Adb, serialno: &str, options: &Options, report: &dyn Fn(Progress
         ));
     }
 
-    // Screen readers that Switchboard installed on the BrailleSense, before, are held back by restricted settings.
-    for app in [App::Backtalk, App::Sandfly] {
-        adb.shell(
+    // On the 6, HIMS's system UI can't tell Switchboard which app is in front.
+    if device::is_six(adb.shell(&serial, "getprop ro.product.model").text.trim()) {
+        report(progress(
+            "info",
+            "Giving Switchboard usage access to identify the foreground app.",
+        ));
+        let access = adb.shell(
             &serial,
-            &format!("appops set {} ACCESS_RESTRICTED_SETTINGS allow", app.package()),
+            &format!("appops set {SWITCHBOARD} GET_USAGE_STATS allow && appops get {SWITCHBOARD} GET_USAGE_STATS"),
         );
+        if !access.text.contains("GET_USAGE_STATS: allow") {
+            return Err("Couldn't give Switchboard usage access to identify the foreground app.".into());
+        }
+    } else {
+        // Android 15 can restrict screen readers installed on the device before Setup ran.
+        for app in [App::Backtalk, App::Sandfly] {
+            adb.shell(
+                &serial,
+                &format!("appops set {} ACCESS_RESTRICTED_SETTINGS allow", app.package()),
+            );
+        }
     }
 
     if let Some(app) = options.reader.app() {
