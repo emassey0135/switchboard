@@ -36,9 +36,6 @@ gets this information from HIMS's system UI and needs no usage access.
 Use the physical button above a cell to route the cursor. For typing, use a Backtalk build that includes
 [the hardware braille keyboard fix](https://github.com/trypsynth/backtalk/pull/516).
 
-HIMS's update 9.0.85194 locks the 6's settings to apps signed with HIMS's key, so on a 6 that has it, Backtalk
-and SandFly's braille table doesn't follow the one chosen in Global Options.
-
 ### BrailleSense 6 Mini (H620B)
 
 The Mini uses the same Android 12 packages and settings as the H632B. Its 20 routing buttons send the same codes as
