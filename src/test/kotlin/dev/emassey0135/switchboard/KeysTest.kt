@@ -74,9 +74,10 @@ class KeysTest {
         assertNull(Keys.press(null, 32))
     }
 
-    @Test fun navigationOnTheSixLeavesOtherChordsAlone() {
-        assertEquals(KeyAction.Command("NAV_ITEM_PREVIOUS"), Keys.press("19 0 12288", 32))
-        assertEquals(KeyAction.Command("NAV_ITEM_NEXT"), Keys.press("20 0 24576", 32))
+    @Test fun chordsOnTheSixGoToTheScreenReaderAsOnTheSeven() {
+        // Space with dot 1 and dot 4 are the screen reader's previous and next line on both.
+        assertEquals(KeyAction.Braille(1, true), Keys.press("19 0 12288", 32))
+        assertEquals(KeyAction.Braille(8, true), Keys.press("20 0 24576", 32))
         assertEquals(KeyAction.Braille(8, true), Keys.press("20 0 24576", null))
         assertEquals(KeyAction.Braille(1, false), Keys.press("0 0 4096", 32))
     }

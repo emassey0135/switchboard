@@ -63,10 +63,6 @@ internal object Keys {
         if (sixCells != null) {
             val key = data?.substringBefore(' ')?.toIntOrNull() ?: return null
             if (key in 352 until 352 + sixCells) return KeyAction.Command("ROUTE", key - 352)
-            when (chord) {
-                Chords.SPACE or Chords.DOT1 -> return KeyAction.Command("NAV_ITEM_PREVIOUS")
-                Chords.SPACE or Chords.DOT4 -> return KeyAction.Command("NAV_ITEM_NEXT")
-            }
         }
         return chord?.let(::action)
     }

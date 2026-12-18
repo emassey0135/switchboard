@@ -33,8 +33,7 @@ On this model, Switchboard Setup grants usage access so Switchboard can tell whi
 It reads Android activity events locally and keeps the last foreground package in memory. The 7
 gets this information from HIMS's system UI and needs no usage access.
 
-Use the physical button above a cell to route the cursor. Space with dot 1 or dot 4 moves to the
-previous or next item. For typing, use a Backtalk build that includes
+Use the physical button above a cell to route the cursor. For typing, use a Backtalk build that includes
 [the hardware braille keyboard fix](https://github.com/trypsynth/backtalk/pull/516).
 
 HIMS's update 9.0.85194 locks the 6's settings to apps signed with HIMS's key, so on a 6 that has it, Backtalk
