@@ -41,7 +41,8 @@ two differences:
 
 ## The QWERTY keyboard
 
-The BrailleSense handles its QWERTY keyboard itself, before any screen reader gets the keys, and keeps some of them:
+This is the BrailleSense 7's snap-on QWERTY keyboard; the BrailleSense 6 has none of its own. The BrailleSense handles
+it itself, before any screen reader gets the keys, and keeps some of them:
 the F keys, the Windows key (letting go of it goes to the BrailleSense's home screen, even after Windows with
 another key), Alt with Tab, and Ctrl or Alt with a letter, which it turns into the braille keyboard's Enter or
 Backspace with that letter. Switchboard can't change this. Every other key reaches the screen reader, so with SandFly
